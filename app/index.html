@@ -228,6 +228,7 @@ tr.editing td{background:var(--accent-soft)}tr.editing input,tr.editing select{p
 .pc-foot{display:flex;justify-content:space-between;align-items:center}
 details.fin summary{cursor:pointer;padding:2px 0}details.fin[open] summary{margin-bottom:10px}.bk-mini{text-align:start}
 @media (max-width:600px){.kpi3{grid-template-columns:1fr 1fr 1fr;gap:6px}.kpi{padding:10px}.kpi b{font-size:1.3rem}.kpi.warn b{font-size:1rem}}
+.wt-sum{display:flex;gap:6px;flex-wrap:wrap}.wt-diff td{background:var(--warn-soft)}.warnc{color:var(--warn)}.wt-un{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:10px}.wt-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .order-box{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
 .ib-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .vatbox{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
@@ -2347,6 +2348,9 @@ async function act(el){
     const amt=N(v("amount"));if(!(amt>0)){toast("المبلغ يجب أن يكون أكبر من صفر");return}
     const upd={date:v("date")||today(),supplier:v("supplier"),invoiceNo:v("invoiceNo"),category:BUY_CATS.includes(v("category"))?v("category"):"أخرى",amount:amt,note:v("note")};
     if(await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,...upd}:r))){S.editBuy=null;render();toast("تم تعديل الفاتورة")}return}
+  if(a==="wt-read"&&c){await wtRead(c);return}
+  if(a==="wt-apply"&&c){const W=c.workerTakeoff;if(!W)return;const o={...(c.aluOrder||{})};const by={};W.rows.forEach(r=>{if(r.match)by[r.match]=(by[r.match]||0)+N(r.qty)});Object.entries(by).forEach(([n,q])=>o[n]=q);
+    if(await write(c._id,{aluOrder:o}))toast(`تم اعتماد أرقام العامل لـ ${Object.keys(by).length} صنف في الطلب`,{kind:"ok"});return}
   if(a==="calc-src"&&c){await write(c._id,{calcSrc:el.dataset.k});return}
   if(a==="ib-toggle"){S.ibOpen=!S.ibOpen;render();return}
   if(a==="share"&&c){await shareOrder(c,el.dataset.kind,el.dataset.via);return}
@@ -2481,6 +2485,7 @@ document.addEventListener("change",async e=>{
   if(el.dataset.inst&&e.type==="change"){const id=el.dataset.inst,v=el.value;await mutateList("installs",l=>l.map(r=>r.id===id?{...r,status:v}:r));toast("تم تحديث حالة الموعد");return}
   if(el.dataset.xord!=null&&e.type==="change"){const c=cur();if(!c)return;const o={...(c.accOrder||{})};o[el.dataset.xord]=el.value===""?null:Math.max(0,N(el.value));await write(c._id,{accOrder:o});return}
   if(el.dataset.aord!=null&&e.type==="change"){const c=cur();if(!c)return;const o={...(c.aluOrder||{})};o[el.dataset.aord]=el.value===""?null:Math.max(0,Math.round(N(el.value)));await write(c._id,{aluOrder:o});return}
+  if(el.dataset.wtmatch&&e.type==="change"){const c=cur();if(!c||!c.workerTakeoff)return;const W=clone(c.workerTakeoff);const r=W.rows.find(x=>x.id===el.dataset.wtmatch);if(r){r.match=el.value;await write(c._id,{workerTakeoff:W})}return}
   if(el.dataset.miss&&e.type==="change"){const c=cur();if(!c)return;const k=el.dataset.miss,v=toLat(el.value).trim();
     if(k==="@alucode"||k==="@alufinish"){const co=clone(c.colors||{});co.alu=co.alu||{};co.alu[k==="@alucode"?"code":"finish"]=v;await write(c._id,{colors:co});return}
     if(k.startsWith("@gspec:")){const g={...(c.glassSpecEn||{})};g[k.slice(7)]=v.toUpperCase();await write(c._id,{glassSpecEn:g});return}return}
@@ -2964,7 +2969,7 @@ function tabAOrder(c){
     <div class="ord-actions"><button class="primary" data-act="ao-xlsx">تنزيل Excel</button><button data-act="ao-pdf" ${S.pdfBusy?"disabled":""}>تنزيل PDF</button>${shareBtns("alu")}${S.canWrite&&S.assets?`<button class="ghost" data-act="ao-save" ${S.pdfBusy?"disabled":""}>حفظ PDF في ملف العميل</button>`:""}</div></div>
   <div class="card"><h3>الأصناف المطلوبة <span class="small muted">عدّل عدد العيدان من هنا</span></h3><div class="tablebox"><table><thead><tr><th>الرقم</th><th>الصنف</th><th>المحسوب</th><th>الطلب (عود)</th></tr></thead><tbody>
     ${T.profiles.map((p,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(p.name)}</b>${col?` <span class="muted">-- ${esc(col)}</span>`:""}</td><td class="num">${p.nb}</td><td><input type="number" min="0" inputmode="numeric" lang="en" style="width:70px" data-aord="${esc(p.name)}" value="${esc((c.aluOrder||{})[p.name]??p.nb)}" ${S.canWrite?"":"disabled"}></td></tr>`).join("")}
-    </tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="num">${T.bars}</td><td class="num"><b>${sum(rows,r=>r.bars)}</b></td></tr></tfoot></table></div></div>${paint}<div class="card" style="flex-direction:row;gap:8px;align-items:center"><b>الخطوة التالية:</b><button data-act="tab" data-tab="glassm">مقاسات الزجاج ←</button></div>`;
+    </tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="num">${T.bars}</td><td class="num"><b>${sum(rows,r=>r.bars)}</b></td></tr></tfoot></table></div></div>${wtCard(c)}${paint}<div class="card" style="flex-direction:row;gap:8px;align-items:center"><b>الخطوة التالية:</b><button data-act="tab" data-tab="glassm">مقاسات الزجاج ←</button></div>`;
 }
 function tabGOrder(c,noBar){
   const G=c&&glassGroups(c);const keys=Object.keys(G);const src=glassSrc(c);const co=CO();
@@ -3374,6 +3379,49 @@ function homeCards(){
     <span class="pc-stage">${i==null?"✓ اكتملت المراحل":`المرحلة: <b>${esc(STAGES[i][1])}</b>`}${late?` <span class="chip low">متأخر ${late.days} يوم</span>`:""}</span>
     <span class="pc-prog"><i style="width:${Math.round(done/STAGES.length*100)}%"></i></span><span class="pc-foot"><span class="small muted"><span class="num">${done}</span> من <span class="num">${STAGES.length}</span> مراحل</span>${due>0?`<span class="small neg">مستحق ${money(due)}</span>`:k.remaining>0?`<span class="small muted">متبقي ${money(k.remaining)}</span>`:`<span class="small pos">مسدّد</span>`}</span></button>`).join("")||`<p class="muted">لا توجد مشاريع في هذا التصنيف.</p>`}</div></div>`;
 }
+
+/* ---------- compare the worker's handwritten take-off (photo) with the program's take-off ---------- */
+function wtPrompt(c,progRows,known,note,i,n){return `You are reading page ${i} of ${n}: a HANDWRITTEN aluminium profile take-off (bar counts) made by a worker at Al Qimma Tower Factory (Saudi Arabia) for the project "${clientTitle(c)}". Words are often Arabic written in English letters, e.g. HALK = حلق (frame), DORFA = درفة (sash), SILK = سلك (fly-screen), TABSA/TABSHA = طبشة (interlock), SANKAL/SHANKAL = شنكل, TRANZOM = ترانزوم/قاطع وسط كرتن وول, CARTHWALL/CURTAIN WALL = كرتن وول, BUSSOUT/PUSHOUT = متحرك, ATABTAR/ADAPTOR = ادابتور, HALK BOX = حلق بوكس مفصلات, SANTY = سم (cm), SEKKA = سكة/مجرى, GATA T = قاطع T, BORKLUS = بركلوز, CUP DOOR/KAB = قاطع كعب باب, SABAT = ثابت, COVER = غطاء خارجي.
+Read EVERY line: the item text as written, and its quantity in bars (pcs). A line like "TABSA + COVER = 13 + 13" is TWO items.
+Match each item to the closest profile name from these lists (return the exact string, or null if nothing fits):
+PROFILES IN THIS PROJECT'S CALCULATION (name → bars calculated by the program): ${progRows.map(r=>`${r.name} → ${r.calc}`).join(" | ")||"none"}
+OTHER KNOWN FACTORY PROFILES: ${known.filter(n=>!progRows.some(r=>r.name===n)).join(" | ")||"none"}
+${note?`INSTRUCTIONS FROM THE FACTORY ENGINEER (follow them):\n${note}\n`:""}Reply with ONLY this JSON:
+{"rows":[{"written":"HALK ROYAL SLIDING","item_ar":"حلق سحاب رويال","qty":10,"match":"<exact profile name or null>","unclear":false}],"notes_ar":["short Arabic notes about unclear digits or items you could not match"]}`}
+async function wtRead(c){
+  const files=(c.files||{}).workerTakeoff||[];if(!files.length){toast("ارفع صورة حصر العامل أولاً");return}
+  if(!S.sample){toast("القراءة تعمل عند فتح البرنامج داخل Claude");return}
+  const cid=c._id;const st=S.ex["wt:"+cid]={busy:true,msg:"جارٍ تجهيز الصور…"};render();
+  try{const T=takeoff(c,S.cfg);const prog=aluOrderRows(c,T).map(r=>({name:r.name,calc:r.bars}));const known=(S.cfg.profiles||[]).map(p=>p.name);
+    const pages=[];for(const f of files)for(const b of await sheetImages(f))pages.push(await toJpeg(b,2200));if(!pages.length)throw{code:"image_rejected"};
+    const rows=[],notes=[];
+    for(let i=0;i<pages.length;i++){st.msg=`جارٍ قراءة صفحة ${i+1} من ${pages.length}…`;render();
+      const out=await S.sample.json(wtPrompt(c,prog,known,c.wtNote||"",i+1,pages.length),{images:[pages[i]],modelTier:"complex"});
+      (out&&out.rows||[]).forEach(r=>{const q=N(toLat(String(r.qty??"")));if(!(q>0)&&!r.written)return;rows.push({id:uid(),written:toLat(String(r.written||"")),item:String(r.item_ar||""),qty:q,match:known.includes(r.match)||prog.some(p=>p.name===r.match)?r.match:"",unclear:!!r.unclear})});
+      (out&&out.notes_ar||[]).forEach(t=>t&&notes.push(String(t)))}
+    S.ex["wt:"+cid]={busy:false};await write(cid,{workerTakeoff:{rows,notes,at:new Date().toISOString()}});
+    toast(`قُرئ حصر العامل: ${rows.length} صنف. راجع المقارنة`,{kind:"ok"});
+  }catch(e){S.ex["wt:"+cid]={busy:false,err:e&&e.code==="image_rejected"?"تعذّرت قراءة الصورة":String(sampleErr(e)).replace("الكشف","الحصر")}}
+  render()}
+function wtCard(c){
+  const W=c.workerTakeoff;const st=S.ex["wt:"+c._id]||{};const T=takeoff(c,S.cfg);const prog=aluOrderRows(c,T);const known=(S.cfg.profiles||[]).map(p=>p.name);
+  let table="";
+  if(W&&W.rows){const byName={};W.rows.forEach(r=>{if(r.match)(byName[r.match]=byName[r.match]||[]).push(r)});
+    const names=[...new Set([...prog.map(p=>p.name),...Object.keys(byName)])];
+    const lines=names.map(n=>{const p=prog.find(x=>x.name===n);const w=byName[n];const pq=p?p.bars:0,wq=w?sum(w,r=>r.qty):null;return{n,pq,wq,written:w?w.map(r=>r.written).join(" + "):"",d:wq==null?null:wq-pq}});
+    const un=W.rows.filter(r=>!r.match);const same=lines.filter(l=>l.d===0).length,diff=lines.filter(l=>l.d).length,miss=lines.filter(l=>l.wq==null).length;
+    table=`<div class="wt-sum"><span class="chip ok">${same} مطابق</span>${diff?`<span class="chip low">${diff} مختلف</span>`:""}${miss?`<span class="chip">${miss} غير موجود في حصر العامل</span>`:""}${un.length?`<span class="chip mid">${un.length} صنف لم يُربط</span>`:""}</div>
+    <div class="tablebox"><table class="ord-table"><thead><tr><th>القطاع</th><th>حساب البرنامج<span class="en">عود</span></th><th>حصر العامل<span class="en">عود</span></th><th>الفرق</th><th>مكتوب في حصر العامل</th></tr></thead><tbody>
+    ${lines.map(l=>`<tr class="${l.d?"wt-diff":""}"><td style="text-align:right"><b>${esc(l.n)}</b></td><td class="num">${l.pq||"—"}</td><td class="num">${l.wq==null?"—":l.wq}</td><td>${l.d==null?`<span class="small muted">غير موجود</span>`:l.d===0?`<span class="pos">✓</span>`:`<b class="${l.d>0?"warnc":"neg"}" dir="ltr">${l.d>0?"+":""}${l.d}</b>`}</td><td class="small muted" dir="ltr" style="text-align:right">${esc(l.written)}</td></tr>`).join("")}
+    </tbody></table></div>
+    ${un.length?`<div class="wt-un"><b>أصناف في حصر العامل لم تُربط بقطاع في البرنامج:</b>${un.map(r=>`<div class="wt-row"><span dir="ltr">${esc(r.written)}</span><span class="small muted">${esc(r.item)}</span><b class="num">${r.qty}</b>${S.canWrite?`<select data-wtmatch="${esc(r.id)}"><option value="">ربط بقطاع…</option>${[...new Set([...prog.map(p=>p.name),...known])].map(n=>`<option>${esc(n)}</option>`).join("")}</select>`:""}</div>`).join("")}</div>`:""}
+    ${(W.notes||[]).length?`<div class="note small">${W.notes.map(esc).join("<br>")}</div>`:""}
+    ${S.canWrite&&lines.some(l=>l.wq!=null&&l.d)?`<div class="toolbar" style="justify-content:flex-start"><button data-act="wt-apply">اعتماد أرقام العامل في عمود «الطلب»</button><span class="small muted">يطبّق عدد العيدان من حصر العامل على الأصناف المربوطة فقط</span></div>`:""}`}
+  return `<div class="card ord-card"><div class="ord-head"><div><h3 style="margin:0">مقارنة مع حصر العامل</h3><div class="small muted">ارفع صورة حصر العامل المكتوب بخط اليد، ويقارنه البرنامج بحسابه صنف بصنف</div></div>${uploader("workerTakeoff","رفع صورة الحصر","image/*,application/pdf")}</div>
+    ${fileList(c,"workerTakeoff")}
+    ${S.canWrite?`<label class="fld"><span>توضيح لـ Claude (اختياري)</span><textarea data-cf="wtNote" rows="2" placeholder="مثال: ATABTAR يعني ادابتور 32 · TABSA + COVER يعني طبشة 4.5 كرتن وول + غطاء خارجي 5 سم · HALK ROYAL 3 SEKKA حلق رويال 3 مجاري">${esc(c.wtNote||"")}</textarea></label>`:""}
+    ${((c.files||{}).workerTakeoff||[]).length&&S.canWrite?`<div class="toolbar" style="justify-content:flex-start">${st.busy?`<span class="spin" aria-hidden="true"></span><span class="small">${esc(st.msg||"")}</span>`:S.sample?`<button class="primary" data-act="wt-read">${W?"إعادة القراءة والمقارنة":"قراءة الحصر ومقارنته"}</button>`:`<span class="small muted">القراءة تعمل داخل Claude.</span>`}${st.err?`<span class="small neg">${esc(st.err)}</span>`:""}</div>`:""}
+    ${table}</div>`}
 
 /* ---------- boot ---------- */
 fromHash();
