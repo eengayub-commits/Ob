@@ -180,6 +180,7 @@ input[data-num]{font-variant-numeric:tabular-nums}
 .pb-table tr.late td:first-child{box-shadow:inset -3px 0 0 var(--bad)}
 .bk{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.bk.due{border-color:var(--warn);background:var(--warn-soft)}
 .sup-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.sup{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}.sup.on{border-color:var(--ok);background:var(--ok-soft)}
+tr.editing td{background:var(--accent-soft)}tr.editing input,tr.editing select{padding:5px 7px}
 .order-box{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
 .ib-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .vatbox{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
@@ -559,8 +560,8 @@ function tabBuy(c,k){
   return `<div class="split">
   <div class="card"><h3>فواتير المشتريات</h3>
     <div class="tablebox"><table><thead><tr><th>التاريخ</th><th>المورد</th><th>رقم الفاتورة</th><th>البند</th><th>المبلغ</th><th>الفاتورة</th><th></th></tr></thead><tbody>
-    ${list.map(p=>`<tr><td class="num">${esc(p.date)}</td><td>${esc(p.supplier||"")}</td><td class="num">${esc(p.invoiceNo||"")}</td><td>${esc(p.category||"")}${p.note?`<div class="small muted">${esc(p.note)}</div>`:""}</td><td>${M(p.amount)}</td>
-      <td>${p.fileId?`<button class="linkbtn" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||("فاتورة-"+(p.invoiceNo||p.id)))}">عرض الفاتورة</button>`:(S.canWrite&&S.assets?`<span class="btn upl" style="padding:3px 8px">${S.busy["inv:"+p.id]?"…":"إرفاق"}<input type="file" data-inv="${esc(p.id)}" aria-label="إرفاق الفاتورة"></span>`:"—")}</td><td>${del("buy:"+p.id)}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">لم تُسجّل مشتريات بعد.</td></tr>`}
+    ${list.map(p=>S.editBuy===p.id?buyEditRow(c,p):`<tr><td class="num">${esc(p.date)}</td><td>${esc(p.supplier||"")}</td><td class="num">${esc(p.invoiceNo||"")}</td><td>${esc(p.category||"")}${p.note?`<div class="small muted">${esc(p.note)}</div>`:""}</td><td>${M(p.amount)}</td>
+      <td>${p.fileId?`<button class="linkbtn" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||("فاتورة-"+(p.invoiceNo||p.id)))}">عرض الفاتورة</button>`:(S.canWrite&&S.assets?`<span class="btn upl" style="padding:3px 8px">${S.busy["inv:"+p.id]?"…":"إرفاق"}<input type="file" data-inv="${esc(p.id)}" aria-label="إرفاق الفاتورة"></span>`:"—")}</td><td>${S.canWrite?`<span class="toolbar" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="buy-edit" data-id="${esc(p.id)}">تعديل</button>${del("buy:"+p.id)}</span>`:""}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">لم تُسجّل مشتريات بعد.</td></tr>`}
     </tbody><tfoot><tr><td colspan="4">إجمالي المشتريات</td><td colspan="3">${M(k.cost)}</td></tr></tfoot></table></div>
     ${S.canWrite?`<div class="addrow">${inp(fk,"date","التاريخ",today(),"date")}${inp(fk,"supplier","المورد","")}${inp(fk,"invoiceNo","رقم الفاتورة","")}${sel(fk,"category","البند",BUY_CATS,"ألمنيوم")}${inp(fk,"amount","المبلغ شامل الضريبة","","number",'step="0.01" min="0" inputmode="decimal"')}${inp(fk,"note","ملاحظة","")}<button class="primary" data-act="add-buy">+ إضافة فاتورة</button></div>`:""}
   </div>
@@ -2295,6 +2296,13 @@ async function act(el){
   if(a==="pay-remind"&&c){const ph=waPhone(c.phone||"");const w=window.open(`https://wa.me/${ph}?text=${encodeURIComponent(payRemindText(c))}`,"_blank","noopener");if(!w){try{await navigator.clipboard.writeText(payRemindText(c))}catch(e){}toast("نسخت نص التذكير، الصقه في محادثة العميل",{kind:"info"})}return}
   if(a==="sup-pick"&&c){const s=(S.cfg.suppliers||[]).find(x=>x.kind===el.dataset.kind&&x.name===el.dataset.name);if(!s)return;const pre=el.dataset.kind==="paint"?"paint":el.dataset.kind;
     const patch={[pre+"Supplier"]:s.name};if(pre!=="paint"){patch[pre+"SupplierPhone"]=s.phone||"";patch[pre+"SupplierEmail"]=s.email||""}if(await write(c._id,patch))toast(`تم اختيار ${s.name}`);return}
+  if(a==="buy-edit"){S.editBuy=el.dataset.id;render();return}
+  if(a==="buy-cancel"){S.editBuy=null;render();return}
+  if(a==="buy-unfile"&&c){S.editBuy=el.dataset.id;await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,fileId:"",fileName:""}:r));toast("فُصل ملف الفاتورة، تقدر ترفق الملف الصحيح",{kind:"info"});return}
+  if(a==="buy-save"&&c){const tr=el.closest("tr");const v=k=>{const x=tr.querySelector(`[data-be="${k}"]`);return x?toLat(x.value).trim():""};
+    const amt=N(v("amount"));if(!(amt>0)){toast("المبلغ يجب أن يكون أكبر من صفر");return}
+    const upd={date:v("date")||today(),supplier:v("supplier"),invoiceNo:v("invoiceNo"),category:BUY_CATS.includes(v("category"))?v("category"):"أخرى",amount:amt,note:v("note")};
+    if(await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,...upd}:r))){S.editBuy=null;render();toast("تم تعديل الفاتورة")}return}
   if(a==="share"&&c){await shareOrder(c,el.dataset.kind,el.dataset.via);return}
   if(a==="xo-pdf"&&c){await accOrderPdf(c,"dl");return}
   if(a==="xo-save"&&c){await accOrderPdf(c,"save");return}
@@ -3259,6 +3267,12 @@ async function backupZip(list,withVideo){
 function backupBanner(){if(!S.canWrite||!S.clients.length)return"";const d=S.cfg.lastBackupAt?daysSince(S.cfg.lastBackupAt):null;
   return `<div class="card bk ${d==null||d>=7?"due":""}"><div><b>النسخة الاحتياطية</b><div class="small muted">${d==null?"لم تؤخذ نسخة احتياطية بعد.":d===0?"آخر نسخة اليوم.":`آخر نسخة قبل ${d} يوم.`} ملف ZIP واحد، وداخله مجلد لكل عميل باسمه ورقم ملفه، فيه كل ملفاته مرتبة وبياناته في ملف Excel.</div></div>
   <div class="toolbar"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bk-vid"> مع الفيديو</label><button class="${d==null||d>=7?"primary":""}" data-act="backup-all" ${S.backupBusy?"disabled":""}>${S.backupBusy?"جارٍ التجهيز…":"تنزيل نسخة احتياطية الآن"}</button></div></div>`}
+
+
+function buyEditRow(c,p){const f=(k,w,t="text")=>`<input data-be="${k}" type="${t}" value="${esc(p[k]??"")}" style="width:${w}" ${t==="date"?'lang="en"':""}>`;
+  return `<tr class="editing"><td>${f("date","140px","date")}</td><td>${f("supplier","130px")}</td><td>${f("invoiceNo","100px")}</td><td><select data-be="category">${BUY_CATS.map(x=>`<option ${x===p.category?"selected":""}>${esc(x)}</option>`).join("")}</select><div style="margin-top:4px">${f("note","150px")}</div></td><td>${f("amount","100px","number")}</td>
+  <td>${p.fileId?`<button class="linkbtn" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||"فاتورة")}">عرض</button> <button class="ghost danger" data-act="buy-unfile" data-id="${esc(p.id)}" title="فصل ملف الفاتورة">فصل الملف</button>`:"—"}</td>
+  <td><span class="toolbar" style="gap:4px;flex-wrap:nowrap"><button class="primary" data-act="buy-save" data-id="${esc(p.id)}">حفظ</button><button class="ghost" data-act="buy-cancel">إلغاء</button></span></td></tr>`}
 
 /* ---------- boot ---------- */
 fromHash();
