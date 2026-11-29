@@ -229,6 +229,7 @@ tr.editing td{background:var(--accent-soft)}tr.editing input,tr.editing select{p
 details.fin summary{cursor:pointer;padding:2px 0}details.fin[open] summary{margin-bottom:10px}.bk-mini{text-align:start}
 @media (max-width:600px){.kpi3{grid-template-columns:1fr 1fr 1fr;gap:6px}.kpi{padding:10px}.kpi b{font-size:1.3rem}.kpi.warn b{font-size:1rem}}
 .wt-sum{display:flex;gap:6px;flex-wrap:wrap}.wt-diff td{background:var(--warn-soft)}.warnc{color:var(--warn)}.wt-un{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:10px;padding:10px}.wt-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ord-edit tr.custom td{background:#fffbe9}
 .order-box{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
 .ib-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .vatbox{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
@@ -2348,6 +2349,11 @@ async function act(el){
     const amt=N(v("amount"));if(!(amt>0)){toast("المبلغ يجب أن يكون أكبر من صفر");return}
     const upd={date:v("date")||today(),supplier:v("supplier"),invoiceNo:v("invoiceNo"),category:BUY_CATS.includes(v("category"))?v("category"):"أخرى",amount:amt,note:v("note")};
     if(await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,...upd}:r))){S.editBuy=null;render();toast("تم تعديل الفاتورة")}return}
+  if(a==="ao-xadd"&&c){const id=uid();if(await write(c._id,{aluOrderExtra:[...(c.aluOrderExtra||[]),{id,name:"",qty:1,note:""}]}))setTimeout(()=>{const f=document.querySelector(`[data-aox="${id}|name"]`);f&&f.focus()},60);return}
+  if(a==="ao-xdel"&&c){await write(c._id,{aluOrderExtra:(c.aluOrderExtra||[]).filter(x=>x.id!==el.dataset.id)});return}
+  if(a==="ao-hide"&&c){await write(c._id,{aluOrderHide:[...new Set([...(c.aluOrderHide||[]),el.dataset.k])]});toast("حُذف الصنف من الطلب، تقدر ترجعه من أسفل الجدول",{kind:"info"});return}
+  if(a==="ao-unhide"&&c){await write(c._id,{aluOrderHide:(c.aluOrderHide||[]).filter(n=>n!==el.dataset.k)});return}
+  if(a==="ao-reset"&&c){if(S.confirm!=="ao-reset"){S.confirm="ao-reset";render();clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null;render()},5000);return}S.confirm=null;if(await write(c._id,{aluOrder:null,aluOrderName:null,aluOrderNotes:null,aluOrderHide:[],aluOrderExtra:[]}))toast("رجع الطلب لحساب البرنامج");return}
   if(a==="wt-read"&&c){await wtRead(c);return}
   if(a==="wt-apply"&&c){const W=c.workerTakeoff;if(!W)return;const o={...(c.aluOrder||{})};const by={};W.rows.forEach(r=>{if(r.match)by[r.match]=(by[r.match]||0)+N(r.qty)});Object.entries(by).forEach(([n,q])=>o[n]=q);
     if(await write(c._id,{aluOrder:o}))toast(`تم اعتماد أرقام العامل لـ ${Object.keys(by).length} صنف في الطلب`,{kind:"ok"});return}
@@ -2485,6 +2491,8 @@ document.addEventListener("change",async e=>{
   if(el.dataset.inst&&e.type==="change"){const id=el.dataset.inst,v=el.value;await mutateList("installs",l=>l.map(r=>r.id===id?{...r,status:v}:r));toast("تم تحديث حالة الموعد");return}
   if(el.dataset.xord!=null&&e.type==="change"){const c=cur();if(!c)return;const o={...(c.accOrder||{})};o[el.dataset.xord]=el.value===""?null:Math.max(0,N(el.value));await write(c._id,{accOrder:o});return}
   if(el.dataset.aord!=null&&e.type==="change"){const c=cur();if(!c)return;const o={...(c.aluOrder||{})};o[el.dataset.aord]=el.value===""?null:Math.max(0,Math.round(N(el.value)));await write(c._id,{aluOrder:o});return}
+  if((el.dataset.aoname!=null||el.dataset.aonote!=null)&&e.type==="change"){const c=cur();if(!c)return;const isN=el.dataset.aoname!=null;const k=isN?el.dataset.aoname:el.dataset.aonote;const fld=isN?"aluOrderName":"aluOrderNotes";const o={...(c[fld]||{})};const v=toLat(el.value).trim();if(v&&!(isN&&v===k))o[k]=v;else delete o[k];await write(c._id,{[fld]:o});return}
+  if(el.dataset.aox&&e.type==="change"){const c=cur();if(!c)return;const i0=el.dataset.aox.lastIndexOf("|");const id=el.dataset.aox.slice(0,i0),f=el.dataset.aox.slice(i0+1);const v=f==="qty"?Math.max(0,N(el.value)):toLat(el.value).trim();await write(c._id,{aluOrderExtra:(c.aluOrderExtra||[]).map(x=>x.id===id?{...x,[f]:v}:x)});return}
   if(el.dataset.wtmatch&&e.type==="change"){const c=cur();if(!c||!c.workerTakeoff)return;const W=clone(c.workerTakeoff);const r=W.rows.find(x=>x.id===el.dataset.wtmatch);if(r){r.match=el.value;await write(c._id,{workerTakeoff:W})}return}
   if(el.dataset.miss&&e.type==="change"){const c=cur();if(!c)return;const k=el.dataset.miss,v=toLat(el.value).trim();
     if(k==="@alucode"||k==="@alufinish"){const co=clone(c.colors||{});co.alu=co.alu||{};co.alu[k==="@alucode"?"code":"finish"]=v;await write(c._id,{colors:co});return}
@@ -2671,7 +2679,10 @@ function inboxCard(c){
 }
 
 /* ---------- aluminium profile order (طلب الألمنيوم) → PDF / Excel ---------- */
-function aluOrderRows(c,T){const ov=c.aluOrder||{};return T.profiles.map(p=>{const o=ov[p.name];const bars=o!=null&&o!==""?Math.max(0,Math.round(N(o))):p.nb;return{name:p.name,calc:p.nb,bars,spare:bars-p.nb,kg:p.kgm&&p.nb?p.kg/p.nb*bars:0}}).filter(r=>r.bars>0)}
+function aluOrderRows(c,T,all){const ov=c.aluOrder||{},hide=c.aluOrderHide||[],ren=c.aluOrderName||{},nt=c.aluOrderNotes||{};
+  const base=T.profiles.filter(p=>all||!hide.includes(p.name)).map(p=>{const o=ov[p.name];const bars=o!=null&&o!==""?Math.max(0,Math.round(N(o))):p.nb;return{key:p.name,name:String(ren[p.name]||p.name),calc:p.nb,bars,spare:bars-p.nb,kg:p.kgm&&p.nb?p.kg/p.nb*bars:0,note:nt[p.name]||"",hidden:hide.includes(p.name)}});
+  const extra=(c.aluOrderExtra||[]).map(x=>({key:"x:"+x.id,id:x.id,name:String(x.name||""),calc:0,bars:Math.max(0,Math.round(N(x.qty))),spare:0,kg:0,note:x.note||"",custom:true}));
+  return [...base,...extra].filter(r=>all||(r.bars>0&&r.name))}
 function aluOrderMeta(c){const alu=c.colors?.alu||{};const y=new Date().getFullYear();
   return{no:`ALO-${y}-${String(c.fileNo||"").replace(/^\d{4}-/,"")||"0"}`,date:today(),color:[alu.color,alu.code?("RAL "+String(alu.code).replace(/^RAL\s*/i,"")):""].filter(Boolean).join(" - ")||"—",finish:alu.finish||"",system:alu.system||"",supplier:c.aluSupplier||"",barM:(N(S.cfg.barLen)||6000)/1000}}
 function aluOrderSVG(c,rows,logo,o={}){
@@ -2692,7 +2703,7 @@ function aluOrderSVG(c,rows,logo,o={}){
   s+=`<rect x="${X1}" y="${y}" width="${W}" height="26" fill="${QC.teal}"/>`;cx.forEach(k=>s+=T(k.x0+k.w/2,y+17,k.l,{size:9.5,anchor:"middle",weight:700,fill:"#fff"}));y+=26;
   const rh=21;let tb=0,tk=0;
   rows.forEach((r,i)=>{if(y>740)return;s+=`<rect x="${X1}" y="${y}" width="${W}" height="${rh}" fill="${i%2?"#fff":QC.soft}"/>`;
-    const v=[String(i+1),r.name,m.color,String(r.bars),r.kg?r.kg.toFixed(1):"—"];
+    const v=[String(i+1),r.name+(r.note?` (${r.note})`:""),r.custom?"":m.color,String(r.bars),r.kg?r.kg.toFixed(1):"—"];
     cx.forEach((k,j)=>{s+=j===1?T(k.x0+k.w-8,y+14.5,v[j],{size:9.5,anchor:"end",weight:600}):T(k.x0+k.w/2,y+14.5,v[j],{size:j===3?11:9,anchor:"middle",weight:j===3?700:400,fill:j===3?QC.teal:"#222"})});
     s+=L(X1,y+rh,X2,y+rh,{stroke:QC.line,sw:.4});y+=rh;tb+=r.bars;tk+=r.kg});
   s+=`<rect x="${X1}" y="${y}" width="${W}" height="24" fill="#fff" stroke="${QC.teal}" stroke-width=".8"/>`+T(cx[1].x0+cx[1].w-8,y+16,"الإجمالي",{size:10,anchor:"end",weight:700})+T(cx[3].x0+cx[3].w/2,y+16,String(tb),{size:11.5,anchor:"middle",weight:700,fill:QC.teal})+T(cx[4].x0+cx[4].w/2,y+16,tk?tk.toFixed(1):"—",{size:9.5,anchor:"middle",weight:700});
@@ -2851,7 +2862,7 @@ async function aluOrderXlsx(c){
     const R=[tplRow(head,3),tplRow(head,4),tplRow(head,5).replace(/<c r="A5"[^>]*?(?:\/>|>[\s\S]*?<\/c>)/,xc("A5",56,`كشف طلبية المنيوم للعميل (  ${clientTitle(c)}  ) بتاريخ : ${dmy(today())}`)),tplRow(head,6)];
     const merges=["A4:F4","A5:F5"];const first=7;
     rows.forEach((x,i)=>{const r=first+i,last=i===rows.length-1;
-      R.push(xrow(r,"50.1",[xc("A"+r,3,i+1,"n"),xc("B"+r,6,col?`${x.name} -- ${col}`:x.name),xc("C"+r,6,x.bars,"n"),xc("D"+r,8,""),xc("E"+r,6,`C${r}*D${r}`,"f"),xc("F"+r,12,i===0?sup:"")],last?' thickBot="1"':""))});
+      R.push(xrow(r,"50.1",[xc("A"+r,3,i+1,"n"),xc("B"+r,6,(col&&!x.custom?`${x.name} -- ${col}`:x.name)+(x.note?` (${x.note})`:"")),xc("C"+r,6,x.bars,"n"),xc("D"+r,8,""),xc("E"+r,6,`C${r}*D${r}`,"f"),xc("F"+r,12,i===0?sup:"")],last?' thickBot="1"':""))});
     const lr=first+rows.length-1,t=lr+1;if(sup&&rows.length>1)merges.push(`F${first}:F${lr}`);
     R.push(xrow(t,"42",[xc("A"+t,50,"الإجمالي TOTAL "),xc("B"+t,51,""),xc("C"+t,14,`SUM(C${first}:C${lr})`,"f"),xc("D"+t,13,""),xc("E"+t,14,`SUM(E${first}:E${lr})`,"f"),xc("F"+t,2,"")],' thickBot="1"'));merges.push(`A${t}:B${t}`);
     const notes=[c.aluOrderNote,c.colors?.alu?.finish?`نوع الدهان: ${c.colors.alu.finish}`:""].filter(Boolean);
@@ -2967,9 +2978,15 @@ function tabAOrder(c){
     ${supCompare(c,"alu")}
     <div class="ord-row top"><span class="ord-lbl">بيانات الطلب</span><div class="miss-grid" style="flex:1">${fieldInputs(orderFields(c,"alu"))}</div></div>
     <div class="ord-actions"><button class="primary" data-act="ao-xlsx">تنزيل Excel</button><button data-act="ao-pdf" ${S.pdfBusy?"disabled":""}>تنزيل PDF</button>${shareBtns("alu")}${S.canWrite&&S.assets?`<button class="ghost" data-act="ao-save" ${S.pdfBusy?"disabled":""}>حفظ PDF في ملف العميل</button>`:""}</div></div>
-  <div class="card"><h3>الأصناف المطلوبة <span class="small muted">عدّل عدد العيدان من هنا</span></h3><div class="tablebox"><table><thead><tr><th>الرقم</th><th>الصنف</th><th>المحسوب</th><th>الطلب (عود)</th></tr></thead><tbody>
-    ${T.profiles.map((p,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(p.name)}</b>${col?` <span class="muted">-- ${esc(col)}</span>`:""}</td><td class="num">${p.nb}</td><td><input type="number" min="0" inputmode="numeric" lang="en" style="width:70px" data-aord="${esc(p.name)}" value="${esc((c.aluOrder||{})[p.name]??p.nb)}" ${S.canWrite?"":"disabled"}></td></tr>`).join("")}
-    </tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="num">${T.bars}</td><td class="num"><b>${sum(rows,r=>r.bars)}</b></td></tr></tfoot></table></div></div>${wtCard(c)}${paint}<div class="card" style="flex-direction:row;gap:8px;align-items:center"><b>الخطوة التالية:</b><button data-act="tab" data-tab="glassm">مقاسات الزجاج ←</button></div>`;
+  <div class="card"><h3><span>الأصناف المطلوبة <span class="small muted">عدّل الاسم أو العدد أو أضف ملاحظة، احذف صنف أو أضف صنف جديد</span></span></h3><div class="tablebox"><table class="qitems ord-edit"><thead><tr><th>#</th><th>الصنف (كما يظهر في الطلب)</th><th>المحسوب</th><th>الطلب (عود)</th><th>ملاحظة على الصنف</th><th></th></tr></thead><tbody>
+    ${aluOrderRows(c,T,true).filter(r=>!r.hidden).map((r,i)=>{const W=S.canWrite?"":"disabled";return `<tr class="${r.custom?"custom":""}"><td class="num">${i+1}</td>
+      <td>${r.custom?`<input data-aox="${esc(r.id)}|name" value="${esc(r.name)}" placeholder="اسم الصنف" style="min-width:260px" ${W}>`:`<input data-aoname="${esc(r.key)}" value="${esc(r.name)}" style="min-width:260px" ${W}>${r.name!==r.key?`<div class="small muted">الاسم الأصلي: ${esc(r.key)}</div>`:""}`}${col&&!r.custom?`<div class="small muted">-- ${esc(col)}</div>`:""}</td>
+      <td class="num">${r.custom?`<span class="small muted">مضاف</span>`:r.calc}</td>
+      <td>${r.custom?`<input type="number" data-aox="${esc(r.id)}|qty" value="${esc(r.bars||"")}" style="width:70px" ${W}>`:`<input type="number" min="0" inputmode="numeric" style="width:70px" data-aord="${esc(r.key)}" value="${esc((c.aluOrder||{})[r.key]??r.calc)}" ${W}>`}${!r.custom&&r.bars!==r.calc?`<div class="small ${r.bars>r.calc?"warnc":"neg"}" dir="ltr">${r.bars>r.calc?"+":""}${r.bars-r.calc}</div>`:""}</td>
+      <td>${r.custom?`<input data-aox="${esc(r.id)}|note" value="${esc(r.note)}" style="min-width:150px" ${W}>`:`<input data-aonote="${esc(r.key)}" value="${esc(r.note)}" placeholder="مثلاً: بدون دهان" style="min-width:150px" ${W}>`}</td>
+      <td>${S.canWrite?(r.custom?`<button class="danger ghost" data-act="ao-xdel" data-id="${esc(r.id)}">حذف</button>`:`<button class="danger ghost" data-act="ao-hide" data-k="${esc(r.key)}">حذف من الطلب</button>`):""}</td></tr>`}).join("")}
+    </tbody><tfoot><tr><td colspan="2">الإجمالي</td><td class="num">${T.bars}</td><td class="num"><b>${sum(rows,r=>r.bars)}</b></td><td colspan="2"></td></tr></tfoot></table></div>
+    ${S.canWrite?`<div class="toolbar" style="justify-content:flex-start"><button data-act="ao-xadd">+ صنف جديد</button>${(c.aluOrderHide||[]).length?`<span class="small muted">محذوفة من الطلب: ${(c.aluOrderHide||[]).map(n=>`<button class="linkbtn" data-act="ao-unhide" data-k="${esc(n)}">${esc(n)} ↺</button>`).join(" · ")}</span>`:""}${c.aluOrder||c.aluOrderName||c.aluOrderNotes||(c.aluOrderHide||[]).length||(c.aluOrderExtra||[]).length?`<span style="flex:1"></span>${S.confirm==="ao-reset"?`<button class="danger armed" data-act="ao-reset">تأكيد الرجوع لحساب البرنامج</button>`:`<button class="ghost" data-act="ao-reset">الرجوع لحساب البرنامج</button>`}`:""}</div>`:""}</div>${wtCard(c)}${paint}<div class="card" style="flex-direction:row;gap:8px;align-items:center"><b>الخطوة التالية:</b><button data-act="tab" data-tab="glassm">مقاسات الزجاج ←</button></div>`;
 }
 function tabGOrder(c,noBar){
   const G=c&&glassGroups(c);const keys=Object.keys(G);const src=glassSrc(c);const co=CO();
@@ -3142,7 +3159,7 @@ async function accOrderPdf(c,mode){const rows=accOrderRows(c);if(!rows.length){t
 const shareBtns=kind=>`<span class="share"><button class="wa" data-act="share" data-kind="${kind}" data-via="wa" title="مشاركة على واتساب"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3a.5.5 0 0 0 0-.4l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.7 11.7 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3Z"/></svg>واتساب</button><button class="gm" data-act="share" data-kind="${kind}" data-via="gm" title="إرسال بالإيميل (Gmail)"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Zm0 4.2-8 5-8-5V6l8 5 8-5Z"/></svg>Gmail</button></span>`;
 const waPhone=p=>{let d=toLat(p).replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("05"))d="966"+d.slice(1);else if(d.startsWith("5")&&d.length===9)d="966"+d;return d};
 function orderText(c,kind){const head=`${CO().nameAr}\n`;const who=`العميل: ${clientTitle(c)}${c.fileNo?` · ملف ${c.fileNo}`:""}\nالتاريخ: ${dmy(today())}`;
-  if(kind==="alu"){const T=takeoff(c,S.cfg);const rows=aluOrderRows(c,T);const col=aluColorSuffix(c);return `${head}طلب توريد قطاعات ألمنيوم\n${who}\nاللون: ${col||"—"}${c.colors?.alu?.finish?` · ${c.colors.alu.finish}`:""}\n\n${rows.map((r,i)=>`${i+1}) ${r.name} — ${r.bars} عود`).join("\n")}\n\nالإجمالي: ${sum(rows,r=>r.bars)} عود (طول ${aluOrderMeta(c).barM} م)${c.aluOrderNote?`\nملاحظة: ${c.aluOrderNote}`:""}`}
+  if(kind==="alu"){const T=takeoff(c,S.cfg);const rows=aluOrderRows(c,T);const col=aluColorSuffix(c);return `${head}طلب توريد قطاعات ألمنيوم\n${who}\nاللون: ${col||"—"}${c.colors?.alu?.finish?` · ${c.colors.alu.finish}`:""}\n\n${rows.map((r,i)=>`${i+1}) ${r.name}${r.note?` (${r.note})`:""} — ${r.bars} عود`).join("\n")}\n\nالإجمالي: ${sum(rows,r=>r.bars)} عود (طول ${aluOrderMeta(c).barM} م)${c.aluOrderNote?`\nملاحظة: ${c.aluOrderNote}`:""}`}
   if(kind==="glass"){const G=glassGroups(c);return `${head}GLASS PURCHASE ORDER - طلب زجاج\n${who}\n`+Object.keys(G).map(k=>{const L=glassSpecLines(c,k);const rs=G[k];return `\n▪ ${L?L.filter(Boolean).join(" + "):k}\n# | W × H | Q | REF | m²\n${rs.map((r,i)=>`${i+1} | ${r.w} × ${r.h} | ${r.qty} | ${r.ref} | ${gArea(r).toFixed(3)}`).join("\n")}\nTOTAL: ${sum(rs,r=>r.qty)} pcs · ${sum(rs,gArea).toFixed(2)} m²`}).join("\n")+(c.glassOrderNote?`\n\n${c.glassOrderNote}`:"")}
   if(kind==="acc"){const rows=accOrderRows(c);return `${head}طلب توريد إكسسوارات\n${who}\n\n${rows.map((r,i)=>`${i+1}) ${r.name} — ${r.qty} ${r.unit}`).join("\n")}${c.accOrderNote?`\n\nملاحظة: ${c.accOrderNote}`:""}`}
   if(kind==="paint"){const T=takeoff(c,S.cfg);const rows=aluOrderRows(c,T);const al=c.colors?.alu||{};return `${head}أمر دهان قطاعات ألمنيوم\n${who}\nاللون: ${[al.color,al.code].filter(Boolean).join(" - ")}${al.finish?` · ${al.finish}`:""}\nعدد العيدان: ${sum(rows,r=>r.bars)}`}
@@ -3392,7 +3409,7 @@ async function wtRead(c){
   const files=(c.files||{}).workerTakeoff||[];if(!files.length){toast("ارفع صورة حصر العامل أولاً");return}
   if(!S.sample){toast("القراءة تعمل عند فتح البرنامج داخل Claude");return}
   const cid=c._id;const st=S.ex["wt:"+cid]={busy:true,msg:"جارٍ تجهيز الصور…"};render();
-  try{const T=takeoff(c,S.cfg);const prog=aluOrderRows(c,T).map(r=>({name:r.name,calc:r.bars}));const known=(S.cfg.profiles||[]).map(p=>p.name);
+  try{const T=takeoff(c,S.cfg);const prog=aluOrderRows(c,T).filter(r=>!r.custom).map(r=>({name:r.key,calc:r.bars}));const known=(S.cfg.profiles||[]).map(p=>p.name);
     const pages=[];for(const f of files)for(const b of await sheetImages(f))pages.push(await toJpeg(b,2200));if(!pages.length)throw{code:"image_rejected"};
     const rows=[],notes=[];
     for(let i=0;i<pages.length;i++){st.msg=`جارٍ قراءة صفحة ${i+1} من ${pages.length}…`;render();
@@ -3404,7 +3421,7 @@ async function wtRead(c){
   }catch(e){S.ex["wt:"+cid]={busy:false,err:e&&e.code==="image_rejected"?"تعذّرت قراءة الصورة":String(sampleErr(e)).replace("الكشف","الحصر")}}
   render()}
 function wtCard(c){
-  const W=c.workerTakeoff;const st=S.ex["wt:"+c._id]||{};const T=takeoff(c,S.cfg);const prog=aluOrderRows(c,T);const known=(S.cfg.profiles||[]).map(p=>p.name);
+  const W=c.workerTakeoff;const st=S.ex["wt:"+c._id]||{};const T=takeoff(c,S.cfg);const prog=aluOrderRows(c,T).filter(r=>!r.custom).map(r=>({...r,name:r.key}));const known=(S.cfg.profiles||[]).map(p=>p.name);
   let table="";
   if(W&&W.rows){const byName={};W.rows.forEach(r=>{if(r.match)(byName[r.match]=byName[r.match]||[]).push(r)});
     const names=[...new Set([...prog.map(p=>p.name),...Object.keys(byName)])];
