@@ -703,6 +703,17 @@ const DEFAULT_CFG={
   ]
 };
 const clone=o=>JSON.parse(JSON.stringify(o));
+/* saved settings keep the user's own templates/profiles, and always receive templates/profiles added in later program versions */
+const RECIPES_VER=2;
+function upgradeCfg(cfg){
+  const D=DEFAULT_CFG;const ids=new Set((cfg.recipes||[]).map(r=>r.id));
+  if((cfg.recipesVer||0)<RECIPES_VER){const own=(cfg.recipes||[]).filter(r=>!D.recipes.some(x=>x.id===r.id));cfg.recipes=[...clone(D.recipes),...own]}
+  else D.recipes.forEach(r=>{if(!ids.has(r.id))cfg.recipes.push(clone(r))});
+  const have=new Map((cfg.profiles||[]).map(p=>[p.name,p]));const used=new Set(cfg.recipes.flatMap(r=>(r.pieces||[]).map(x=>x.p)));
+  const prof=D.profiles.map(p=>have.has(p.name)?{...p,kg:N(have.get(p.name).kg)||p.kg}:clone(p));
+  (cfg.profiles||[]).forEach(p=>{if(!prof.some(x=>x.name===p.name)&&used.has(p.name))prof.push(p)});
+  cfg.profiles=prof;cfg.recipesVer=RECIPES_VER;
+  ["miterAllow","straightAllow"].forEach(k=>{if(cfg[k]==null)cfg[k]=D[k]});return cfg}
 {const sc={"sar-slide2":24,"roy-slide2":24,"roy-slide3":32,"roy-slide4":40,"sar-case1":16,"sar-awning":16,"sar-fix":8,"sar-door1":16,"sar-door2":24,"cw-fix":8,"cw-push":16,"cw-pushwin":8};DEFAULT_CFG.recipes.forEach(r=>{r.acc.push({name:"مسامير تجميع",unit:"حبة",q:String(sc[r.id]||16),price:0,cat:"screw"},{name:"براغي تثبيت مع فيشر",unit:"حبة",q:/door/.test(r.id)?"(2*H+W)/400":"2*(W+H)/400",price:0,cat:"screw"})})}
 S.cfg=clone(DEFAULT_CFG);S.cfgSaved=false;S.settings=false;S.cfgDraft=null;
 const recipeById=id=>(S.cfg.recipes||[]).find(r=>r.id===id)||null;
@@ -3514,7 +3525,7 @@ fromHash();
     render();
   },()=>{});
   db.doc("settings/takeoff").onSnapshot(snap=>{
-    if(snap.exists){const d=snap.data();S.cfg={...clone(DEFAULT_CFG),...clone(d),company:{...clone(DEFAULT_CFG.company),...clone(d.company||{})},prices:{...clone(DEFAULT_CFG.prices),...clone(d.prices||{})}};S.cfgSaved=Array.isArray(d.recipes)}
+    if(snap.exists){const d=snap.data();S.cfg={...clone(DEFAULT_CFG),...clone(d),company:{...clone(DEFAULT_CFG.company),...clone(d.company||{})},prices:{...clone(DEFAULT_CFG.prices),...clone(d.prices||{})}};S.cfgSaved=Array.isArray(d.recipes);upgradeCfg(S.cfg)}
     if(CO().logo&&(!S.logoData||S.logoData.id!==CO().logo))logoHref(true).then(()=>render());
     render();
   },()=>{});
