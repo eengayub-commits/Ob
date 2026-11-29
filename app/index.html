@@ -181,6 +181,53 @@ input[data-num]{font-variant-numeric:tabular-nums}
 .bk{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.bk.due{border-color:var(--warn);background:var(--warn-soft)}
 .sup-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}.sup{display:flex;flex-direction:column;gap:3px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}.sup.on{border-color:var(--ok);background:var(--ok-soft)}
 tr.editing td{background:var(--accent-soft)}tr.editing input,tr.editing select{padding:5px 7px}
+
+/* hero */
+.hero{gap:14px}.hero-main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.avatar{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:1.5rem;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent),#2f8fb0);flex:none;box-shadow:0 4px 12px rgba(29,93,120,.25)}
+.avatar.sm{width:34px;height:34px;border-radius:10px;font-size:1rem}
+.hero-id{flex:1;min-width:220px;display:flex;flex-direction:column;gap:3px}.hero-id h2{margin:0}.hero-note{margin-top:4px;font-size:.84rem;color:var(--ink);background:var(--surface-2);border-inline-start:3px solid var(--bronze);border-radius:6px;padding:6px 10px;max-width:90ch}
+.hero-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.wa-btn{color:#128c4a;border:1px solid #9fd8b6;background:#eefaf2;border-radius:8px;padding:7px 12px;font-weight:600;text-decoration:none}
+.hero-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.hero-kpis>div{display:flex;flex-direction:column;gap:2px;padding:4px 6px}.hero-kpis>div>span,.kp-ring>div>span{font-size:.78rem;color:var(--muted)}.kp-ring>div{display:flex;flex-direction:column;gap:2px}.hero-kpis b{font-size:1.2rem}
+.kp-ring{flex-direction:row!important;align-items:center;gap:10px!important}.ring{flex:none;color:var(--ink)}
+@media (max-width:700px){.hero-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* tree navigation */
+.tree{display:flex;flex-direction:column;gap:0}
+.tree-top{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tg{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px 12px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:center;transition:transform .15s,box-shadow .15s}
+.tg:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,24,32,.08)}
+.tg-ic{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;background:var(--gc);color:#fff;box-shadow:0 5px 12px color-mix(in srgb,var(--gc) 35%,transparent)}.tg-ic svg{width:27px;height:27px}
+.tg-t{font-weight:700;font-size:.92rem;color:var(--ink)}.tg-s{font-size:.74rem;color:var(--muted)}
+.tg-bar{width:70%;height:4px;border-radius:99px;background:var(--surface-2);overflow:hidden}.tg-bar i{display:block;height:100%;background:var(--ok)}
+.tg.on{border-color:var(--gc);background:color-mix(in srgb,var(--gc) 9%,var(--surface));box-shadow:0 0 0 2px var(--gc) inset}
+.tree-branch{position:relative;padding-top:26px;margin-top:2px}
+.tb-stem{position:absolute;top:0;inset-inline-start:var(--x);width:2px;height:14px;background:var(--gc);transform:translateX(50%)}
+.tb-link{position:absolute;top:13px;height:2px;background:var(--gc);inset-inline-start:min(var(--x),50%);inset-inline-end:calc(100% - max(var(--x),50%))}
+.tb-items{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;max-width:calc(var(--n) * 190px);margin-inline:auto}
+.tb-items::before{content:"";position:absolute;top:-12px;inset-inline:calc(50% / var(--n));height:2px;background:var(--gc);border-radius:2px}
+.tb{position:relative;display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:start}
+.tb::before{content:"";position:absolute;top:-13px;inset-inline-start:50%;width:2px;height:13px;background:var(--gc)}
+.tb-ic{position:relative;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ic);color:#fff;flex:none}.tb-ic svg{width:20px;height:20px}
+.tb-ok{position:absolute;bottom:-5px;inset-inline-end:-5px;width:16px;height:16px;border-radius:50%;background:var(--ok);color:#fff;font-size:.6rem;font-style:normal;display:grid;place-items:center;border:2px solid var(--surface)}
+.tb-cnt{position:absolute;top:-6px;inset-inline-end:-7px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--bad);color:#fff;font-size:.62rem;font-style:normal;display:grid;place-items:center;border:2px solid var(--surface)}
+.tb-l{font-size:.84rem;font-weight:600;line-height:1.3;color:var(--ink)}.tb-l small{display:block;font-size:.66rem;color:var(--muted);font-weight:600}
+.tb.on{border-color:var(--gc);background:color-mix(in srgb,var(--gc) 10%,var(--surface))}.tb.done .tb-l{color:var(--ok)}
+@media (max-width:760px){.tree-top{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.tg{padding:9px 3px;border-radius:12px}.tg-ic{width:40px;height:40px;border-radius:12px}.tg-ic svg{width:22px;height:22px}.tg-t{font-size:.7rem}.tg-s,.tg-bar{display:none}
+  .tb-items{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}.tb-items::before,.tb::before{display:none}.tb-stem,.tb-link{display:none}.tree-branch{padding-top:10px}}
+.nextbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px dashed var(--line);border-radius:10px;background:var(--surface)}
+/* home */
+.kpi3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.kpi{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:4px}.kpi>span{color:var(--muted);font-size:.85rem}.kpi b{font-size:1.9rem;font-weight:700}
+.kpi.bad{border-color:var(--bad);background:var(--bad-soft)}.kpi.bad b{color:var(--bad)}.kpi.warn{border-color:var(--warn);background:var(--warn-soft)}.kpi.warn b{font-size:1.4rem}
+.pc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.seg.pf{flex-wrap:wrap}.seg.pf button{font-size:.8rem;padding:6px 10px}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.pcard{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);text-align:start;transition:transform .15s,box-shadow .15s}
+.pcard:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,24,32,.08)}.pcard.late{border-color:var(--bad);box-shadow:inset 3px 0 0 var(--bad)}
+.pc-top{display:flex;align-items:center;gap:10px}.pc-id{flex:1;min-width:0;display:flex;flex-direction:column}.pc-id b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-stage{font-size:.84rem}.pc-prog{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden}.pc-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),#3fae6c);border-radius:99px}
+.pc-foot{display:flex;justify-content:space-between;align-items:center}
+details.fin summary{cursor:pointer;padding:2px 0}details.fin[open] summary{margin-bottom:10px}.bk-mini{text-align:start}
+@media (max-width:600px){.kpi3{grid-template-columns:1fr 1fr 1fr;gap:6px}.kpi{padding:10px}.kpi b{font-size:1.3rem}.kpi.warn b{font-size:1rem}}
 .order-box{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface-2)}
 .ib-act{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .vatbox{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
@@ -402,7 +449,8 @@ function listView(){
     </tbody></table></div>`;
   }
 
-  return `${sectionNav()}${stats}${backupBanner()}${prodBoard()}
+  return `${sectionNav()}${backupBanner()}${homeCards()}
+  <details class="card fin"><summary><b>الملخص المالي لكل الملفات</b></summary>${stats}</details>
   <div class="split">
     <section style="display:flex;flex-direction:column;gap:12px;min-width:0">
       <div class="toolbar">
@@ -422,21 +470,10 @@ function clientView(c){
   const k=calc(c);
   const counts={contract:(c.files?.contract?.length||0),docs:(c.files?.quote?.length||0)+(c.files?.drawings?.length||0)+(c.files?.other?.length||0),pay:(c.payments||[]).length,inst:(c.installs||[]).length,pre:(c.prelim||[]).length,meas:(c.alu||[]).length,glassm:(c.glass||[]).length,invoices:(c.salesInvoices||[]).length,photos:(c.files?.photos||[]).length+(c.files?.photosAfter||[]).length+(c.files?.videos||[]).length,shop:((c.shop&&c.shop.items)||[]).length,buy:(c.purchases||[]).length};
   const body={info:tabInfo,docs:tabDocs,colors:tabColors,pay:tabPay,inst:tabInst,meas:tabMeas,calc:tabCalc,cut:tabCut,handover:tabHandover,invoices:tabInvoices,shop:tabShop,photos:tabPhotos,buy:tabBuy,aorder:tabAOrder,gorder:tabGlassAll,pre:tabPre,glassm:tabGlassAll,contract:tabContract,acc:tabAcc}[S.tab]||tabInfo;
-  return `<section class="head">
-      <div><div class="fileno">ملف رقم <span class="num">${esc(c.fileNo||"—")}</span></div><h2>${esc(c.name||"بدون اسم")}${c.project?` <span class="proj-name">· ${esc(c.project)}</span>`:""}</h2>
-      <div class="small muted">تاريخ التعميد: <span class="num">${esc(c.approvalDate||"—")}</span> ${c.location?"· "+esc(c.location):""} ${locLink(c)} ${c.phone?`· <span class="num">${esc(c.phone)}</span>`:""}</div></div>
-      <span class="pill ${STATUS_CLS[c.status]||""}">${esc(c.status||"—")}</span>
-    </section>
-    <section class="stats">
-      <div class="stat"><span>قيمة العقد</span><b>${M(k.contract)}</b></div>
-      <div class="stat"><span>المدفوع · <span class="num">${k.pct.toFixed(0)}%</span></span><b class="pos">${M(k.paid)}</b><div class="bar" aria-hidden="true"><i style="width:${k.pct}%"></i></div></div>
-      <div class="stat"><span>المتبقي</span><b class="${k.remaining>0?"neg":"pos"}">${M(k.remaining)}</b></div>
-      <div class="stat"><span>المشتريات</span><b>${M(k.cost)}</b></div>
-      <div class="stat"><span>الربح · <span class="num">${k.margin.toFixed(1)}%</span></span><b class="${k.profit>=0?"pos":"neg"}">${M(k.profit)}</b></div>
-    </section>
+  return `${clientHero(c,k)}
     ${projectsBar(c)}
-    ${inboxCard(c)}
-    <nav class="tabs apps" role="tablist">${TABS.map(([id,l])=>{const ic=TAB_ICON[id]||TAB_ICON.info;const sd=STAGES.findIndex(s=>s[0]===id);const done=sd>=0&&stageDone(c,id);return `<button role="tab" aria-selected="${S.tab===id}" data-act="tab" data-tab="${id}" title="${esc(l)}"><span class="app-ic" style="--ic:${ic[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${ic[1]}</svg>${counts[id]?`<span class="app-cnt num">${counts[id]}</span>`:""}${done?`<span class="app-ok" aria-label="مكتملة">✓</span>`:""}</span><span class="app-l">${l}</span></button>`}).join("")}</nav>
+    ${S.ibOpen||ibList(c).length?inboxCard(c):""}
+    ${treeNav(c,k,counts)}
     ${body(c,k)}`;
 }
 
@@ -2109,6 +2146,8 @@ async function act(el){
     if(a==="del"&&String(el.dataset.key).startsWith("quote:")){const key=el.dataset.key;if(S.confirm!==key){S.confirm=key;render();clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null;render()},4000);return}
       S.confirm=null;const id=S.qid;clearTimeout(qSaveT);S.qid=null;S.qd=null;try{await db.doc("quotes/"+id).delete();toast("حُذف العرض")}catch(e){handleWriteErr(e)}try{history.replaceState(null,"","#quotes")}catch(e){}render();return}
   }
+  if(a==="bk-show"){S.showBk=true;render();return}
+  if(a==="pf"){S.pf=el.dataset.f;render();return}
   if(a==="backup-all"){const v=document.getElementById("bk-vid");await backupZip(S.clients,!!(v&&v.checked));return}
   if(a==="sup-add"){S.cfgDraft.suppliers=[...(S.cfgDraft.suppliers||[]),{kind:"alu",name:"",price:"",phone:"",email:""}];render();return}
   if(a==="sup-del"){S.cfgDraft.suppliers.splice(+el.dataset.i,1);render();return}
@@ -2127,7 +2166,7 @@ async function act(el){
   if(a==="cfg-dup"){const ri=+el.dataset.path.split(".")[1];const r=clone(S.cfgDraft.recipes[ri]);r.id="r"+uid();r.name+=" (نسخة)";S.cfgDraft.recipes.splice(ri+1,0,r);S.openRecipe=ri+1;render();return}
   if(a==="cfg-del"){const key="cfg:"+el.dataset.path;if(S.confirm!==key){S.confirm=key;el.textContent="تأكيد الحذف";el.classList.add("armed");clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null;render()},4000);return}
     S.confirm=null;const ks=el.dataset.path.split(".");const idx=+ks.pop();getPath(S.cfgDraft,ks.join(".")).splice(idx,1);render();return}
-  if(a==="tab"){S.tab=el.dataset.tab;S.confirm=null;render();return}
+  if(a==="tab"){S.tab=el.dataset.tab;{const g=NAV_GROUPS.find(g=>g.tabs.includes(TAB_ALIAS[S.tab]||S.tab));if(g)(S.lastTab=S.lastTab||{})[g.id]=TAB_ALIAS[S.tab]||S.tab}S.confirm=null;render();return}
   if(a==="view"){openViewer({id:el.dataset.id,name:el.dataset.name||"ملف",type:el.dataset.type||""});return}
   if(a==="zoom"){S.lightbox=el.dataset.id;render();return}
   if(a==="unzoom"){S.lightbox=null;render();return}
@@ -2303,6 +2342,7 @@ async function act(el){
     const amt=N(v("amount"));if(!(amt>0)){toast("المبلغ يجب أن يكون أكبر من صفر");return}
     const upd={date:v("date")||today(),supplier:v("supplier"),invoiceNo:v("invoiceNo"),category:BUY_CATS.includes(v("category"))?v("category"):"أخرى",amount:amt,note:v("note")};
     if(await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,...upd}:r))){S.editBuy=null;render();toast("تم تعديل الفاتورة")}return}
+  if(a==="ib-toggle"){S.ibOpen=!S.ibOpen;render();return}
   if(a==="share"&&c){await shareOrder(c,el.dataset.kind,el.dataset.via);return}
   if(a==="xo-pdf"&&c){await accOrderPdf(c,"dl");return}
   if(a==="xo-save"&&c){await accOrderPdf(c,"save");return}
@@ -2422,7 +2462,7 @@ document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.da
   window.addEventListener("dragover",e=>{if(!hasFiles(e))return;if(e.target&&e.target.type==="file")return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=can()?"copy":"none"});
   window.addEventListener("drop",e=>{if(!hasFiles(e))return;depth=0;setDrag(false);if(e.target&&e.target.type==="file")return;e.preventDefault();
     if(!can()){toast(S.id?"رفع الملفات متاح لمن يملك صلاحية «محرر»":"افتح ملف العميل أولاً ثم أفلت المستندات داخله",{kind:"warn"});return}
-    const fs=[...(e.dataTransfer.files||[])];if(fs.length){window.scrollTo({top:0,behavior:"smooth"});inboxAdd(fs)}});
+    const fs=[...(e.dataTransfer.files||[])];if(fs.length){S.ibOpen=true;window.scrollTo({top:0,behavior:"smooth"});inboxAdd(fs)}});
   document.addEventListener("paste",e=>{if(!can())return;const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA")&&!(e.clipboardData&&e.clipboardData.files.length))return;
     const fs=[...((e.clipboardData&&e.clipboardData.files)||[])];if(!fs.length)return;e.preventDefault();inboxAdd(fs.map((f,i)=>f.name&&f.name!=="image.png"?f:new File([f],`لصق-${today()}-${i+1}.png`,{type:f.type||"image/png"})))});
 })();
@@ -2945,9 +2985,7 @@ function tabGOrder(c,noBar){
 function exKeys(tab){tab=tab||S.tab;return tab==="pre"?{st:"pre",f:"measSheetsPre",e:"measExtractPre",n:"measNotePre"}:tab==="glassm"?{st:"glass",f:"measSheetsGlass",e:"measExtractGlass",n:"measNoteGlass"}:{st:"final",f:"measSheets",e:"measExtract",n:"measNote"}}
 const STAGES=[["pre","المقاسات الأولية"],["docs","عرض السعر والمخططات"],["contract","العقد والاعتمادات"],["meas","المقاسات النهائية"],["calc","حساب الكميات"],["aorder","طلب الألمنيوم والدهان"],["cut","Cutting List"],["acc","الإكسسوارات"],["glassm","مقاسات وطلب الزجاج"]];
 function stageDone(c,k){return k==="pre"?(c.prelim||[]).length>0:k==="docs"?!!(c.quoteId||c.quoteNo||N(c.quoteValue)||(c.files?.quote||[]).length):k==="meas"?!!c.measFinal:k==="aorder"?!!c.aluOrderedAt:k==="glassm"?!!c.glassOrderedAt:k==="contract"?!!((c.files?.contract||[]).length||c.colors?.alu?.approved):k==="acc"?!!c.accOrderedAt:k==="calc"?(c.alu||[]).length>0&&(c.alu||[]).every(r=>recipeById(r.recipe)):k==="cut"?!!c.cutAt:false}
-function stageBar(c){const done=STAGES.filter(([k])=>stageDone(c,k)).length;const cur=STAGES.findIndex(([k])=>k===S.tab);
-  return `<nav class="stages" aria-label="مراحل المقاسات"><div class="st-head"><b>مراحل الملف</b><span class="small muted"><span class="num">${done}</span> من <span class="num">${STAGES.length}</span> مكتملة</span><div class="st-prog" aria-hidden="true"><i style="width:${Math.round(done/STAGES.length*100)}%"></i></div></div>
-  <div class="st-list">${STAGES.map(([k,l],i)=>{const d=stageDone(c,k);return `<button class="stage ${S.tab===k?"on":""} ${d?"done":""}" data-act="tab" data-tab="${k}" ${S.tab===k?'aria-current="step"':""}><span class="sn">${d?"✓":i+1}</span><span class="sl">${l}</span></button>`}).join("")}</div></nav>`}
+function stageBar(c){return nextBar(c)}
 const KIND_OPTS=sel=>KIND_LIST.map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${esc(v[0])}</option>`).join("")+`<option value="other" ${sel==="other"?"selected":""}>بند عام / أعمال أخرى</option>`;
 const splitRef=ref=>{const m=/^([BGFSTR])\s*[-–]\s*(.+)$/i.exec(String(ref||"").trim());return m?{floor:m[1].toUpperCase(),ref:m[2]}:{floor:"",ref:String(ref||"").trim()}};
 const recipeForType=t=>{const rid=KINDS[t]&&KINDS[t][2];const rc=recipeById(rid)||S.cfg.recipes[0]||{};return rc};
@@ -3264,7 +3302,7 @@ async function backupZip(list,withVideo){
     toast(`تمت النسخة الاحتياطية: ${list.length} عميل، ${all.length-fail} ملف${fail?`، تعذّر ${fail} ملف`:""}`,{kind:fail?"warn":"ok"})}
   catch(e){if(!(e&&e.code==="declined"))toast("تعذّر إنشاء النسخة الاحتياطية")}
   S.backupBusy=false;render()}
-function backupBanner(){if(!S.canWrite||!S.clients.length)return"";const d=S.cfg.lastBackupAt?daysSince(S.cfg.lastBackupAt):null;
+function backupBanner(){if(!S.canWrite||!S.clients.length)return"";const d=S.cfg.lastBackupAt?daysSince(S.cfg.lastBackupAt):null;if(d!=null&&d<7&&!S.showBk)return `<div class="bk-mini"><button class="linkbtn" data-act="bk-show">النسخة الاحتياطية (آخر نسخة قبل ${d} يوم)</button></div>`;
   return `<div class="card bk ${d==null||d>=7?"due":""}"><div><b>النسخة الاحتياطية</b><div class="small muted">${d==null?"لم تؤخذ نسخة احتياطية بعد.":d===0?"آخر نسخة اليوم.":`آخر نسخة قبل ${d} يوم.`} ملف ZIP واحد، وداخله مجلد لكل عميل باسمه ورقم ملفه، فيه كل ملفاته مرتبة وبياناته في ملف Excel.</div></div>
   <div class="toolbar"><label class="small" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="bk-vid"> مع الفيديو</label><button class="${d==null||d>=7?"primary":""}" data-act="backup-all" ${S.backupBusy?"disabled":""}>${S.backupBusy?"جارٍ التجهيز…":"تنزيل نسخة احتياطية الآن"}</button></div></div>`}
 
@@ -3273,6 +3311,63 @@ function buyEditRow(c,p){const f=(k,w,t="text")=>`<input data-be="${k}" type="${
   return `<tr class="editing"><td>${f("date","140px","date")}</td><td>${f("supplier","130px")}</td><td>${f("invoiceNo","100px")}</td><td><select data-be="category">${BUY_CATS.map(x=>`<option ${x===p.category?"selected":""}>${esc(x)}</option>`).join("")}</select><div style="margin-top:4px">${f("note","150px")}</div></td><td>${f("amount","100px","number")}</td>
   <td>${p.fileId?`<button class="linkbtn" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||"فاتورة")}">عرض</button> <button class="ghost danger" data-act="buy-unfile" data-id="${esc(p.id)}" title="فصل ملف الفاتورة">فصل الملف</button>`:"—"}</td>
   <td><span class="toolbar" style="gap:4px;flex-wrap:nowrap"><button class="primary" data-act="buy-save" data-id="${esc(p.id)}">حفظ</button><button class="ghost" data-act="buy-cancel">إلغاء</button></span></td></tr>`}
+
+/* ================= tree navigation, client hero, home cards ================= */
+const NAV_GROUPS=[
+  {id:"g1",l:"البيانات والعقد",ic:"info",c:"#4f6d8a",tabs:["info","docs","contract"]},
+  {id:"g2",l:"التنفيذ والمقاسات",ic:"meas",c:"#0f8a6c",tabs:["pre","meas","calc","cut","shop"]},
+  {id:"g3",l:"الطلبات والتوريد",ic:"aorder",c:"#8f6234",tabs:["aorder","acc","glassm"]},
+  {id:"g4",l:"المالية",ic:"pay",c:"#2b7a4b",tabs:["pay","buy","invoices"]},
+  {id:"g5",l:"الموقع والتسليم",ic:"inst",c:"#d9480f",tabs:["inst","photos","handover"]}];
+const TAB_LABEL=Object.fromEntries(TABS);
+const svgIc=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${(TAB_ICON[k]||TAB_ICON.info)[1]}</svg>`;
+function groupSub(c,g,k){
+  if(g.id==="g1")return esc(c.status||"—");
+  if(g.id==="g4")return k.remaining>0?`المتبقي ${money(k.remaining)}`:"مسدّد بالكامل";
+  if(g.id==="g5")return c.handover&&c.handover.done?"تم التسليم ✓":(c.installs||[]).length?`${(c.installs||[]).length} موعد تركيب`:"لم يبدأ";
+  const st=g.tabs.filter(t=>STAGES.some(s=>s[0]===t));const d=st.filter(t=>stageDone(c,t)).length;return st.length?`${d} من ${st.length} مكتملة`:""}
+function treeNav(c,k,counts){
+  const gi=Math.max(0,NAV_GROUPS.findIndex(g=>g.tabs.includes(S.tab)));const G=NAV_GROUPS[gi];
+  const top=NAV_GROUPS.map((g,i)=>{const st=g.tabs.filter(t=>STAGES.some(s=>s[0]===t));const d=st.filter(t=>stageDone(c,t)).length;const pct=st.length?Math.round(d/st.length*100):null;
+    return `<button class="tg ${i===gi?"on":""}" style="--gc:${g.c}" data-act="tab" data-tab="${i===gi?S.tab:(S.lastTab&&S.lastTab[g.id])||g.tabs[0]}" aria-expanded="${i===gi}"><span class="tg-ic">${svgIc(g.ic)}</span><span class="tg-t">${g.l}</span><span class="tg-s">${groupSub(c,g,k)}</span>${pct!=null?`<span class="tg-bar" aria-hidden="true"><i style="width:${pct}%"></i></span>`:""}</button>`}).join("");
+  const kids=G.tabs.map(id=>{const sd=STAGES.findIndex(s=>s[0]===id);const done=sd>=0&&stageDone(c,id);
+    return `<button class="tb ${S.tab===id?"on":""} ${done?"done":""}" role="tab" aria-selected="${S.tab===id}" data-act="tab" data-tab="${id}"><span class="tb-ic" style="--ic:${(TAB_ICON[id]||TAB_ICON.info)[0]}">${svgIc(id)}${done?`<i class="tb-ok">✓</i>`:""}${counts[id]?`<i class="tb-cnt num">${counts[id]}</i>`:""}</span><span class="tb-l">${sd>=0?`<small class="num">${sd+1}</small>`:""}${esc(TAB_LABEL[id]||id)}</span></button>`}).join("");
+  return `<nav class="tree" aria-label="أقسام ملف العميل"><div class="tree-top">${top}</div>
+    <div class="tree-branch" style="--gc:${G.c};--x:${((gi+.5)/NAV_GROUPS.length*100).toFixed(2)}%"><span class="tb-stem" aria-hidden="true"></span><span class="tb-link" aria-hidden="true"></span><div class="tb-items" role="tablist" style="--n:${G.tabs.length}">${kids}</div></div></nav>`;
+}
+function ring(p,size=46){const r=(size-6)/2,C=2*Math.PI*r,v=Math.max(0,Math.min(100,p));return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="5"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--ok)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(C*v/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="currentColor">${Math.round(v)}%</text></svg>`}
+function clientHero(c,k){const ini=String(c.name||"؟").trim().replace(/^(شركة|مؤسسة|د\.|م\.|المهندس|مهندس)\s+/,"").charAt(0)||"؟";const ph=c.phone?waPhone(c.phone):"";
+  return `<section class="card hero">
+    <div class="hero-main"><div class="avatar" aria-hidden="true">${esc(ini)}</div>
+      <div class="hero-id"><div class="fileno">ملف رقم <span class="num">${esc(c.fileNo||"—")}</span> · <span class="pill ${STATUS_CLS[c.status]||""}">${esc(c.status||"—")}</span></div>
+        <h2>${esc(c.name||"بدون اسم")}${c.project?` <span class="proj-name">· ${esc(c.project)}</span>`:""}</h2>
+        <div class="small muted">تاريخ التعميد <span class="num">${esc(c.approvalDate||"—")}</span>${c.location?" · "+esc(c.location):""} ${locLink(c)}${c.phone?` · <span class="num">${esc(c.phone)}</span>`:""}</div>
+        ${c.notes?`<div class="hero-note" title="${esc(c.notes)}">${esc(String(c.notes).slice(0,170))}${String(c.notes).length>170?"…":""}</div>`:""}</div>
+      <div class="hero-act">${ph?`<a class="btn wa-btn" href="https://wa.me/${ph}" target="_blank" rel="noopener">واتساب العميل</a>`:""}${S.canWrite&&S.assets?`<button class="ghost" data-act="ib-toggle">${S.ibOpen?"إغلاق الرفع":"+ رفع مستند"}</button>`:""}</div></div>
+    <div class="hero-kpis">
+      <div><span>قيمة العقد</span><b>${M(k.contract)}</b></div>
+      <div class="kp-ring">${ring(k.pct)}<div><span>المدفوع</span><b class="pos">${M(k.paid)}</b></div></div>
+      <div><span>المتبقي</span><b class="${k.remaining>0?"neg":"pos"}">${M(k.remaining)}</b></div>
+      <div><span>الربح · <span class="num">${k.margin.toFixed(0)}%</span></span><b class="${k.profit>=0?"pos":"neg"}">${M(k.profit)}</b></div>
+    </div></section>`}
+/* slim "where am I / what's next" line replaces the big stage bar */
+function nextBar(c){const i=STAGES.findIndex(s=>s[0]===S.tab);if(i<0)return"";const n=STAGES[i+1];const d=stageDone(c,S.tab);
+  return `<div class="nextbar"><span class="nb-step">المرحلة <b class="num">${i+1}</b> من <span class="num">${STAGES.length}</span>: <b>${esc(STAGES[i][1])}</b> ${d?`<span class="chip ok">مكتملة</span>`:`<span class="chip">قيد العمل</span>`}</span>${n?`<button class="${d?"primary":"ghost"}" data-act="tab" data-tab="${n[0]}">التالي: ${esc(n[1])} ←</button>`:""}</div>`}
+/* home: KPIs + filter + project cards */
+function homeCards(){
+  const act=S.clients.filter(c=>c.status!=="ملغي");if(!act.length)return"";
+  const info=act.map(c=>{const i=curStage(c);const late=lateInfo(c);const due=payDue(c).outstanding;const k=calc(c);const done=STAGES.filter(([s])=>stageDone(c,s)).length;return{c,i,late,due,k,done}});
+  const live=info.filter(x=>!["مكتمل"].includes(x.c.status));const nLate=live.filter(x=>x.late).length,dueSum=sum(live,x=>Math.max(0,x.due));
+  const F=[["active","النشطة",x=>x.c.status!=="مكتمل"],["late","المتأخرة",x=>!!x.late],["due","عليها دفعات",x=>x.due>0],["تم التعميد","تم التعميد",x=>x.c.status==="تم التعميد"],["تحت التصنيع","تحت التصنيع",x=>x.c.status==="تحت التصنيع"],["قيد التركيب","قيد التركيب",x=>x.c.status==="قيد التركيب"],["مكتمل","المكتملة",x=>x.c.status==="مكتمل"]];
+  const f=F.find(x=>x[0]===(S.pf||"active"))||F[0];
+  const list=info.filter(f[2]).sort((a,b)=>(b.late?1:0)-(a.late?1:0)||(b.late?b.late.days:0)-(a.late?a.late.days:0)||b.due-a.due);
+  return `<section class="kpi3"><div class="kpi"><span>مشاريع نشطة</span><b class="num">${live.length}</b></div><div class="kpi ${nLate?"bad":""}"><span>متأخرة</span><b class="num">${nLate}</b></div><div class="kpi ${dueSum>0?"warn":""}"><span>دفعات مستحقة</span><b>${M(dueSum)}</b></div></section>
+  <div class="card"><div class="pc-head"><h3 style="margin:0">المشاريع</h3><div class="seg pf">${F.map(([id,l,fn])=>`<button class="${f[0]===id?"on":""}" data-act="pf" data-f="${esc(id)}">${l} <span class="num">${info.filter(fn).length}</span></button>`).join("")}</div></div>
+  <div class="pcards">${list.map(({c,i,late,due,k,done})=>`<button class="pcard ${late?"late":""}" data-act="open" data-id="${esc(c._id)}" data-tab="${i==null?"info":STAGES[i][0]}">
+    <span class="pc-top"><span class="avatar sm">${esc((String(c.name||"؟").trim().replace(/^(شركة|مؤسسة|د\.|م\.|المهندس|مهندس)\s+/,"").charAt(0))||"؟")}</span><span class="pc-id"><b>${esc(c.name||"")}</b><span class="small muted">${c.project?esc(c.project)+" · ":""}<span class="num">${esc(c.fileNo||"—")}</span></span></span><span class="pill ${STATUS_CLS[c.status]||""}">${esc(c.status||"")}</span></span>
+    <span class="pc-stage">${i==null?"✓ اكتملت المراحل":`المرحلة: <b>${esc(STAGES[i][1])}</b>`}${late?` <span class="chip low">متأخر ${late.days} يوم</span>`:""}</span>
+    <span class="pc-prog"><i style="width:${Math.round(done/STAGES.length*100)}%"></i></span><span class="pc-foot"><span class="small muted"><span class="num">${done}</span> من <span class="num">${STAGES.length}</span> مراحل</span>${due>0?`<span class="small neg">مستحق ${money(due)}</span>`:k.remaining>0?`<span class="small muted">متبقي ${money(k.remaining)}</span>`:`<span class="small pos">مسدّد</span>`}</span></button>`).join("")||`<p class="muted">لا توجد مشاريع في هذا التصنيف.</p>`}</div></div>`;
+}
 
 /* ---------- boot ---------- */
 fromHash();
