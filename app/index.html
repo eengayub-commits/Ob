@@ -701,7 +701,7 @@ function pack(list,cfg){
 }
 
 /* rows used by the take-off: final measurements (default) or preliminary ones (estimate) */
-function calcSrcRows(c,src){if(src!=="pre")return c.alu||[];return(c.prelim||[]).filter(r=>r.type!=="other"&&N(r.w)>0&&N(r.h)>0).map(r=>{const rc=recipeForType(r.type);return{id:r.id,ref:r.ref,floor:r.floor||"",recipe:rc.id||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:r.note||""}})}
+function calcSrcRows(c,src){if(src!=="pre")return c.alu||[];const cs=clientSys(c);return(c.prelim||[]).filter(r=>r.type!=="other"&&N(r.w)>0&&N(r.h)>0).map(r=>{const rc=recipeForType(r.type,r.sys||sysFromText(r.note)||cs);return{id:r.id,ref:r.ref,floor:r.floor||"",recipe:rc.id||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:r.note||""}})}
 const calcSrc=c=>c.calcSrc==="pre"&&(c.prelim||[]).length?"pre":"final";
 function takeoff(c,cfg,src){
   const kgOf={};(cfg.profiles||[]).forEach(p=>kgOf[p.name]=N(p.kg));
@@ -937,8 +937,9 @@ Also return:
 - stated_total: a total count of pieces written on the page (number) or null; stated_total_text: that text as written.
 - flags: short notes IN ARABIC about widths/heights that break the pattern of similar units, missing floors or skipped numbers, unreadable digits (give best reading + alternative), and pending items. Empty list if none.
 Reply with ONLY this JSON:
-{"sheet_type":"aluminium","rows":[{"ref":"14-D3","w_cm":145.5,"h_cm":120,"qty":1,"group":"regular","type":"sliding2","note":"","unclear":false,"alt":"","pending":false,"glass_type":"","thickness":""}],"stated_total":null,"stated_total_text":"","flags":[]}
+{"sheet_type":"aluminium","rows":[{"ref":"14-D3","w_cm":145.5,"h_cm":120,"qty":1,"group":"regular","type":"sliding2","sys":"","note":"","unclear":false,"alt":"","pending":false,"glass_type":"","thickness":""}],"stated_total":null,"stated_total_text":"","flags":[]}
 type (aluminium sheets): best match from this list, using the item code or written description: ${KIND_LIST.map(([k,v])=>k+" = "+v[1]).join("; ")}; use "other" when unsure.
+sys: "royal" or "saraya" when the profile system is written for the row or for the whole sheet (رويال / Royal, سرايا / Saraya), or when the engineer's instructions say so; otherwise "".
 sheet_type: "glass" when the sheet is a GLASS cutting / order list (titles such as زجاج، Glass، سيكوريت، دبل، مقاسات الزجاج، or a glass supplier form listing pane sizes with glass type/thickness); otherwise "aluminium" (window/door opening sizes). For glass sheets fill glass_type (e.g. "دبل 24 مم سيكوريت", "SN-70T") and thickness when written on the line or in the header.`}
 function sampleErr(e){const c=e&&e.code;return({not_granted:"لم يُسمح لـ Claude بقراءة الكشف. اسمح له من نافذة الإذن ثم أعد المحاولة.",images_unavailable:"قراءة الصور غير متاحة في هذا العرض. افتح البرنامج داخل Claude.",image_rejected:"تعذّر قراءة الصورة. ارفعها بصيغة JPG أو PNG.",rate_limited:"طلبات كثيرة، انتظر دقيقة ثم أعد المحاولة.",cancelled:"أُوقفت القراءة.",invalid_json:"لم تُفهم نتيجة القراءة، أعد المحاولة.",session_expired:"انتهت الجلسة، أعد تحميل الصفحة."})[c]||"تعذّرت قراءة الكشف، أعد المحاولة.";}
 
@@ -960,7 +961,7 @@ async function runExtract(c){
       ex.msg=`جارٍ قراءة الصفحة ${i+1} من ${pages.length}… (قد تأخذ دقيقة)`;render();
       const out=await readPage(pf,i+1,pages.length,pages[i].b,ex.ctl.signal,"rows",st=>{ex.msg=st==="verify"?`مراجعة أرقام الصفحة ${i+1} من ${pages.length} والتأكد منها…`:`قراءة الصفحة ${i+1} من ${pages.length} بدقة عالية…`;render()});
       (out&&out.rows||[]).forEach(r=>{const w=Math.round(N(r.w_cm)*10),h=Math.round(N(r.h_cm)*10);
-        rows.push({id:uid(),ref:toLat(String(r.ref||"")).trim(),w,h,qty:Math.max(1,Math.round(N(r.qty)||1)),group:GROUPS[r.group]?r.group:"regular",note:toLat(String(r.note||"")),unclear:!!r.unclear,alt:toLat(String(r.alt||"")),pending:!!r.pending,page:i+1,gtype:toLat(String(r.glass_type||"")),thick:toLat(String(r.thickness||"")),type:KINDS[r.type]?r.type:""})});
+        rows.push({id:uid(),ref:toLat(String(r.ref||"")).trim(),w,h,qty:Math.max(1,Math.round(N(r.qty)||1)),group:GROUPS[r.group]?r.group:"regular",note:toLat(String(r.note||"")),unclear:!!r.unclear,alt:toLat(String(r.alt||"")),pending:!!r.pending,page:i+1,gtype:toLat(String(r.glass_type||"")),thick:toLat(String(r.thickness||"")),type:KINDS[r.type]?r.type:"",sys:r.sys==="royal"||r.sys==="saraya"?r.sys:""})});
       if(out&&out.sheet_type)kinds.push(out.sheet_type==="glass"?"glass":"alu");
       (out&&out.flags||[]).forEach(t=>t&&flags.push(`ص${i+1}: ${t}`));
       if(out&&out.stated_total!=null&&N(out.stated_total)>0)totals.push({page:i+1,n:N(out.stated_total),txt:String(out.stated_total_text||"")});
@@ -2021,7 +2022,7 @@ async function approveQuote(){
   const y=new Date().getFullYear();const nums=S.clients.map(x=>{const m=/(\d+)$/.exec(x.fileNo||"");return m?+m[1]:0});const fileNo=`${y}-${String((Math.max(0,...nums)||0)+1).padStart(3,"0")}`;
   const files={};
   if(S.assets){try{const b=await quotePdfBlob(q);const name=qFileName(q);const r=await S.assets.upload(new File([b],name,{type:"application/pdf"}));files.quote=[{id:r.id,name,type:"application/pdf",size:r.sizeBytes,at:new Date().toISOString()}]}catch(e){}}
-  const alu=(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]&&N(it.w)&&N(it.h)).map(it=>{const rc=recipeById(KINDS[it.type][2]);return{id:uid(),ref:it.ref||"",w:N(it.w),h:N(it.h),qty:N(it.qty)||1,recipe:rc?rc.id:"",system:rc?rc.system:"",type:rc?rc.name:"",group:"regular",floor:it.floor||"",note:[it.floor?`الدور ${it.floor}`:"",it.desc].filter(Boolean).join(" - ")}});
+  const alu=(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]&&N(it.w)&&N(it.h)).map(it=>{const rc=recipeById(recipeIdFor(KINDS[it.type][2],it.sys||sysFromText(it.desc)||sysFromText(q.specs&&q.specs.system)));return{id:uid(),ref:it.ref||"",w:N(it.w),h:N(it.h),qty:N(it.qty)||1,recipe:rc?rc.id:"",system:rc?rc.system:"",type:rc?rc.name:"",group:"regular",floor:it.floor||"",note:[it.floor?`الدور ${it.floor}`:"",it.desc].filter(Boolean).join(" - ")}});
   const lc=q.linkedClient&&S.clients.find(x=>x._id===q.linkedClient);
   if(lc){const patch={quoteNo:q.no+(q.rev?`-R${q.rev}`:""),quoteValue:t.net,quoteVatMode:"قبل الضريبة",quoteNet:t.net,quoteVat:t.vat,quoteTotal:t.total,contractValue:t.total,quoteId:S.qid,status:"تم التعميد",approvalDate:lc.approvalDate||today()};
     if(files.quote){patch.files={...(lc.files||{}),quote:[...((lc.files||{}).quote||[]),...files.quote]}}
@@ -2225,7 +2226,7 @@ async function act(el){
   if(a==="ex-apply"){
     const X=c[XK.e];if(!X||!X.rows.length){toast("لا توجد أسطر للإضافة");return}
     const bad=X.rows.find(r=>!r.ref&&exReady(r));if(bad){toast("أكمل الكود لكل الأسطر أولاً");return}
-    if(XK.st==="pre"){const add=X.rows.filter(exReady).map(r=>{const s=splitRef(r.ref);return{id:uid(),ref:s.ref,floor:s.floor,type:r.type||"sliding2",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:[r.note,r.pending?"بانتظار الاعتماد":""].filter(Boolean).join(" · ")}});
+    if(XK.st==="pre"){const add=X.rows.filter(exReady).map(r=>{const s=splitRef(r.ref);return{id:uid(),ref:s.ref,floor:s.floor,type:r.type||"sliding2",sys:r.sys||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:[r.note,r.pending?"بانتظار الاعتماد":""].filter(Boolean).join(" · ")}});
       if(await write(c._id,{prelim:[...(c.prelim||[]),...add],[XK.e]:{...X,appliedAt:new Date().toISOString()}}))toast(`أُضيف ${add.length} بند إلى المقاسات الأولية`);return}
     if(XK.st==="glass"||X.kind==="glass"){const add=X.rows.filter(exReady).map(r=>exGlassRow(c,r));
       if(await write(c._id,{glass:[...(c.glass||[]),...add],[XK.e]:{...X,appliedAt:new Date().toISOString()}}))toast(`أُضيف ${add.length} سطر إلى مقاسات الزجاج`);return}
@@ -2311,7 +2312,7 @@ async function act(el){
   if((a==="p-delsel"||a==="g-delsel")&&c){const isP=a[0]==="p";const set=isP?S.psel:S.gsel;if(!set.size)return;if(S.confirm!==a){S.confirm=a;render();clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null;render()},5000);return}
     S.confirm=null;const fld=isP?"prelim":"glass";const n=set.size;const list=(c[fld]||[]).filter(r=>!set.has(r.id));set.clear();if(await write(c._id,{[fld]:list}))toast(`حُذف ${n} بند`);return}
   if(a==="p-final"&&c){const P=c.prelim||[];if(!P.length)return;if((c.alu||[]).length&&S.confirm!=="p-final"){S.confirm="p-final";toast(`المقاسات النهائية فيها ${(c.alu||[]).length} بند. اضغط مرة ثانية لإضافة المقاسات الأولية عليها`,{kind:"warn"});clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null},5000);return}
-    S.confirm=null;const add=P.filter(r=>r.type!=="other").map(r=>{const rc=recipeForType(r.type);return{id:uid(),ref:r.ref,floor:r.floor||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,recipe:rc.id||"",system:rc.system||"",type:rc.name||"",group:"regular",note:r.note||""}});
+    S.confirm=null;const us=userSys(c,"measNotePre"),cs=clientSys(c);const add=P.filter(r=>r.type!=="other").map(r=>{const rc=recipeForType(r.type,us||r.sys||sysFromText(r.note)||sysFromText(quoteItemFor(c,r.ref,r.floor)&&quoteItemFor(c,r.ref,r.floor).sys)||cs);return{id:uid(),ref:r.ref,floor:r.floor||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,recipe:rc.id||"",system:rc.system||"",type:rc.name||"",group:"regular",note:r.note||""}});
     if(await write(c._id,{alu:[...(c.alu||[]),...add]})){S.tab="meas";render();toast(`نُسخ ${add.length} بند إلى المقاسات النهائية. عدّل المقاسات حسب القياس النهائي ثم اعتمدها`)}return}
   if(a==="p-openq"&&c){if(c.quoteId)openQuote(c.quoteId);return}
   if(a==="p-quote"&&c){if(!db)return;const P=c.prelim||[];if(!P.length)return;
@@ -3016,7 +3017,12 @@ function stageDone(c,k){return k==="pre"?(c.prelim||[]).length>0:k==="docs"?!!(c
 function stageBar(c){return nextBar(c)}
 const KIND_OPTS=sel=>KIND_LIST.map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${esc(v[0])}</option>`).join("")+`<option value="other" ${sel==="other"?"selected":""}>بند عام / أعمال أخرى</option>`;
 const splitRef=ref=>{const m=/^([BGFSTR])\s*[-–]\s*(.+)$/i.exec(String(ref||"").trim());return m?{floor:m[1].toUpperCase(),ref:m[2]}:{floor:"",ref:String(ref||"").trim()}};
-const recipeForType=t=>{const rid=KINDS[t]&&KINDS[t][2];const rc=recipeById(rid)||S.cfg.recipes[0]||{};return rc};
+/* system (Royal / Saraya) decides the template: royal → the "roy-" twin of a "sar-" template when it exists */
+const sysFromText=t=>{t=String(t||"");return /رويال|royal/i.test(t)?"royal":/سرايا|saraya/i.test(t)?"saraya":""};
+function recipeIdFor(rid,sys){if(!rid)return rid;if(sys==="royal"&&/^sar-/.test(rid)&&recipeById(rid.replace(/^sar-/,"roy-")))return rid.replace(/^sar-/,"roy-");if(sys==="saraya"&&/^roy-/.test(rid)&&recipeById(rid.replace(/^roy-/,"sar-")))return rid.replace(/^roy-/,"sar-");return rid}
+function clientSys(c){const q=S.quotes.find(x=>x._id===c.quoteId)||clientQuotes(c)[0];return sysFromText(q&&q.specs&&q.specs.system)||sysFromText(c.colors&&c.colors.alu&&c.colors.alu.system)||""}
+function userSys(c,key){const t=[c[key||"measNote"],...(((c[key==="measNotePre"?"measExtractPre":"measExtract"]||{}).chat)||[]).filter(m=>m.role==="user").map(m=>m.text)].filter(Boolean).join(" ");return /(كله|كلها|جميع|الكل|all).{0,20}(رويال|royal)|(رويال|royal).{0,20}(للكل|كلها|كله|جميع)/i.test(t)?"royal":/(كله|كلها|جميع|الكل|all).{0,20}(سرايا|saraya)|(سرايا|saraya).{0,20}(للكل|كلها|كله|جميع)/i.test(t)?"saraya":""}
+const recipeForType=(t,sys)=>{const rid=recipeIdFor(KINDS[t]&&KINDS[t][2],sys);const rc=recipeById(rid)||S.cfg.recipes[0]||{};return rc};
 S.psel=new Set();S.gsel=new Set();
 function pCell(r,i,f,w,extra="",num=false,key="pre"){let v=r[f];if(num&&!N(v))v="";return `<input id="${key[0]}f-${i}-${f}" data-${key}="${esc(r.id)}|${f}" type="${num?"number":"text"}" value="${esc(v??"")}" style="min-width:${w};width:${w}" ${num?'inputmode="numeric" min="0"':""} ${extra} ${S.canWrite?"":"disabled"} aria-label="${f}">`}
 function selToolbar(set,pfx,n){return S.canWrite?`<div class="toolbar" style="justify-content:flex-start">${set.size?(S.confirm===pfx+"-delsel"?`<button class="danger armed" data-act="${pfx}-delsel">تأكيد حذف ${set.size} بند</button>`:`<button class="danger" data-act="${pfx}-delsel">حذف المحدد (${set.size})</button>`):""}<span class="addn"><input id="${pfx}-addn" type="number" min="1" max="200" inputmode="numeric" placeholder="العدد" aria-label="عدد البنود المراد إضافتها"><button data-act="${pfx}-addn">إضافة بنود</button></span><button data-act="${pfx}-add">+ بند</button></div>`:""}
@@ -3191,17 +3197,23 @@ async function shareOrder(c,kind,via){
 /* final measurements → aluminium rows; window type from: chosen template › sheet › linked quotation (same window number) › default sliding */
 function clientQuotes(c){return S.quotes.filter(q=>q._id===c.quoteId||q.clientId===c._id||q.linkedClient===c._id).sort((a,b)=>(a.status==="معتمد"?0:1)-(b.status==="معتمد"?0:1))}
 const refNum=r=>{const m=/(\d+)\s*$/.exec(toLat(String(r||"")));return m?String(+m[1]):""};
+function quoteItemFor(c,ref,floor){const qs=clientQuotes(c);const k=qRefKey(ref),n=refNum(ref);
+  for(const q of qs){const its=(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]);
+    const hit=its.find(it=>qRefKey(it.ref)===k&&(!floor||!it.floor||flr(it.floor)===flr(floor)))||its.find(it=>qRefKey(it.ref)===k)||(n?its.find(it=>refNum(it.ref)===n&&!/[A-Z]$/.test(qRefKey(it.ref))):null);
+    if(hit)return{...hit,sys:hit.sys||sysFromText(hit.desc)||sysFromText(q.specs&&q.specs.system)}}return null}
 function quoteTypeFor(c,ref,floor){const qs=clientQuotes(c);const k=qRefKey(ref),n=refNum(ref);
   for(const q of qs){const its=(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]);
     const hit=its.find(it=>qRefKey(it.ref)===k&&(!floor||!it.floor||flr(it.floor)===flr(floor)))||its.find(it=>qRefKey(it.ref)===k)||(n?its.find(it=>refNum(it.ref)===n&&!/[A-Z]$/.test(qRefKey(it.ref))):null);
     if(hit)return hit.type}return""}
 async function exApplyFinal(c,X,XK,auto){
   const notReady=X.rows.filter(r=>!exReady(r));const pend=[...(c.pendingSite||[])];notReady.forEach(r=>{if(!pend.some(p=>p.ref&&p.ref===r.ref))pend.push({ref:r.ref,qty:r.qty,group:r.group,note:r.note,at:new Date().toISOString()})});
-  let fromQ=0,fromSheet=0,def=0;
-  const add=X.rows.filter(exReady).map(r=>{const s=splitRef(r.ref);let rid=r.recipe||"";
+  let fromQ=0,fromSheet=0,def=0;const us=userSys(c,XK&&XK.n),cs=clientSys(c);
+  const add=X.rows.filter(exReady).map(r=>{const s=splitRef(r.ref);let rid=r.recipe||"";const qi=quoteItemFor(c,s.ref||r.ref,s.floor);
+    const sys=us||r.sys||sysFromText(r.note)||(qi&&qi.sys)||cs;
     if(!rid&&r.type&&KINDS[r.type]){rid=KINDS[r.type][2];fromSheet++}
     if(!rid){const qt=quoteTypeFor(c,s.ref||r.ref,s.floor);if(qt){rid=KINDS[qt][2];fromQ++}}
     if(!rid){rid=exRecipeDefault(r);def++}
+    if(!r.recipe)rid=recipeIdFor(rid,sys);
     const rc=recipeById(rid)||recipeById(exRecipeDefault(r));
     return{id:uid(),ref:s.ref||r.ref,floor:s.floor,w:N(r.w),h:N(r.h),qty:N(r.qty)||1,recipe:rc?rc.id:"",system:rc?rc.system:"",type:rc?rc.name:"",group:r.group,note:[r.pending?"بانتظار الاعتماد":"",r.unclear?"رقم غير واضح":"",r.note].filter(Boolean).join(" · ")}});
   if(await write(c._id,{alu:[...(c.alu||[]),...add],pendingSite:pend,[XK.e]:{...X,appliedAt:new Date().toISOString()}})){
