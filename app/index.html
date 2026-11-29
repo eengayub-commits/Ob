@@ -698,11 +698,14 @@ function pack(list,cfg){
   return{bars,over};
 }
 
-function takeoff(c,cfg){
+/* rows used by the take-off: final measurements (default) or preliminary ones (estimate) */
+function calcSrcRows(c,src){if(src!=="pre")return c.alu||[];return(c.prelim||[]).filter(r=>r.type!=="other"&&N(r.w)>0&&N(r.h)>0).map(r=>{const rc=recipeForType(r.type);return{id:r.id,ref:r.ref,floor:r.floor||"",recipe:rc.id||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:r.note||""}})}
+const calcSrc=c=>c.calcSrc==="pre"&&(c.prelim||[]).length?"pre":"final";
+function takeoff(c,cfg,src){
   const kgOf={};(cfg.profiles||[]).forEach(p=>kgOf[p.name]=N(p.kg));
   const g=c.colors?.glass||{};const gSpec=[g.type,g.thickness,g.color].filter(Boolean).join(" ")||"زجاج";
   const pieces={},acc={},glass=[],warn=[],perUnit=[];let units=0;
-  for(const row of c.alu||[]){
+  for(const row of calcSrcRows(c,src)){
     const r=recipeById(row.recipe);const q=N(row.qty)||1;
     if(!r){warn.push(`«${row.ref}» بدون قالب حساب، اختر له نوعاً من تبويب المقاسات.`);continue}
     const W=N(row.w),H=N(row.h);units+=q;const det={ref:row.ref,recipe:r.name,q,W,H,pcs:[],gl:[],floor:row.floor||"",note:row.note||""};
@@ -747,7 +750,7 @@ function groupBar(b){
 
 function csvCell(v){v=String(v??"");return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 async function exportCalc(c){
-  const T=takeoff(c,S.cfg);const rows=[];const alu=c.colors?.alu||{};
+  const T=takeoff(c,S.cfg,calcSrc(c));const rows=[];const alu=c.colors?.alu||{};
   rows.push([CO().nameAr+" - حساب الكميات"],["العميل",c.name||""],["رقم الملف",c.fileNo||""],["لون الألمنيوم",[alu.color,alu.code].filter(Boolean).join(" ")],[]);
   rows.push(["1 - حصر الألمنيوم"],["القطاع","عدد القطع","الطول الصافي م","عدد العيدان","الوزن كجم"]);
   T.profiles.forEach(p=>rows.push([p.name,p.pieces,(p.net/1000).toFixed(2),p.nb,p.kg.toFixed(1)]));
@@ -1381,9 +1384,11 @@ function calcHead(c,T,cfg,extra=""){const alu=c.colors?.alu||{};const colorTxt=[
 const noMeas=`<div class="card empty"><h2>لا توجد مقاسات بعد</h2><p class="muted" style="max-width:50ch">أضف الشبابيك والأبواب من تبويب «المقاسات» واختر لكل واحد قالب الحساب، وهنا تطلع الحسابات تلقائياً.</p><button data-act="tab" data-tab="meas">← الذهاب للمقاسات</button></div>`;
 
 function tabCalc(c){
-  const cfg=S.cfg;const T=takeoff(c,cfg);const alu=c.colors?.alu||{};
+  const cfg=S.cfg;const src=calcSrc(c);const T=takeoff(c,cfg,src);const alu=c.colors?.alu||{};
   const colorTxt=[alu.color,alu.code].filter(Boolean).join(" · ")||"لم يُحدد اللون";
-  if(!(c.alu||[]).length&&!(c.glass||[]).length)return stageBar(c)+(pendingReadNote(c)||noMeas);
+  const srcBar=`<div class="card"><div class="ord-row" style="border:0;padding:0"><span class="ord-lbl">حساب الكميات من</span><div class="seg">${[["final",`المقاسات النهائية <span class="num">(${(c.alu||[]).length})</span>`],["pre",`المقاسات الأولية <span class="num">(${(c.prelim||[]).length})</span>`]].map(([k,l])=>`<button class="${src===k?"on":""}" data-act="calc-src" data-k="${k}" ${k==="pre"&&!(c.prelim||[]).length?"disabled title=\"لا توجد مقاسات أولية\"":""} ${S.canWrite?"":"disabled"}>${l}</button>`).join("")}</div></div>
+    ${src==="pre"?`<div class="note small">حساب تقديري من المقاسات الأولية (قبل المقاسات النهائية) لمعرفة الكميات والتكلفة مبكراً. الطلبات والـ Cutting List تبقى من المقاسات النهائية فقط.</div>`:""}</div>`;
+  if(src==="final"&&!(c.alu||[]).length&&!(c.glass||[]).length)return stageBar(c)+((c.prelim||[]).length?srcBar:"")+(pendingReadNote(c)||noMeas);
   const priced=n=>n?M(n):`<span class="muted small">أدخل السعر</span>`;
   const byCat=k=>T.acc.filter(a=>a.cat===k);
   const head=calcHead(c,T,cfg,`<div class="stats"><div class="stat"><span>الوحدات</span><b class="num">${T.units}</b></div><div class="stat"><span>عيدان الألمنيوم</span><b class="num">${T.bars}</b></div><div class="stat"><span>وزن الألمنيوم</span><b><span class="num">${money(Math.round(T.kg*10)/10)}</span><span class="cur">كجم</span></b></div><div class="stat"><span>مساحة الزجاج</span><b><span class="num">${T.m2.toFixed(2)}</span><span class="cur">م²</span></b></div><div class="stat"><span>تكلفة المواد التقديرية</span><b>${M(T.cost.total)}</b></div></div>`);
@@ -1410,7 +1415,7 @@ function tabCalc(c){
     <dl class="kv"><dt>الألمنيوم</dt><dd>${M(C.alu)}</dd><dt>الدهان</dt><dd>${M(C.paint)}</dd><dt>الإكسسوارات</dt><dd>${M(C.acc)}</dd><dt>المسامير والزوايا</dt><dd>${M(C.screw)}</dd><dt>تيب الحماية</dt><dd>${M(C.tape)}</dd><dt>الزجاج</dt><dd>${M(C.glass)}</dd><dt>الربل</dt><dd>${M(C.rubber)}</dd><dt>إجمالي المواد</dt><dd style="font-size:1.1rem">${M(C.total)}</dd>
     ${net?`<dt>${c.quoteNet?"قيمة العرض قبل الضريبة":"قيمة العقد"}</dt><dd>${M(net)}</dd><dt>الفرق قبل العمالة والتركيب</dt><dd class="${net-C.total>=0?"pos":"neg"}">${M(net-C.total)}</dd>`:""}</dl>
     <p class="small muted" style="margin:0">التكلفة تقديرية من أسعار الإعدادات. الربح الفعلي يُحسب من فواتير المشتريات في تبويب «المشتريات والأرباح».</p></div>`;
-  return stageBar(c)+head+s1+s2+s3+s4+s5+s6+s7+s8;
+  return stageBar(c)+srcBar+head+s1+s2+s3+s4+s5+s6+s7+s8;
 }
 
 function pendingReadNote(c){const X=c.measExtract;return X&&X.rows&&X.rows.length&&!X.appliedAt?`<div class="card"><div class="note">قُرئ كشف المقاسات النهائية (<span class="num">${X.rows.length}</span> سطر) لكن النتيجة لم تُضف للمقاسات النهائية بعد، لذلك لا يظهر الحساب.</div><div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="ex-apply">إضافة النتيجة إلى المقاسات النهائية</button><button data-act="tab" data-tab="meas">مراجعتها أولاً في المقاسات النهائية</button></div></div>`:""}
@@ -2342,6 +2347,7 @@ async function act(el){
     const amt=N(v("amount"));if(!(amt>0)){toast("المبلغ يجب أن يكون أكبر من صفر");return}
     const upd={date:v("date")||today(),supplier:v("supplier"),invoiceNo:v("invoiceNo"),category:BUY_CATS.includes(v("category"))?v("category"):"أخرى",amount:amt,note:v("note")};
     if(await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,...upd}:r))){S.editBuy=null;render();toast("تم تعديل الفاتورة")}return}
+  if(a==="calc-src"&&c){await write(c._id,{calcSrc:el.dataset.k});return}
   if(a==="ib-toggle"){S.ibOpen=!S.ibOpen;render();return}
   if(a==="share"&&c){await shareOrder(c,el.dataset.kind,el.dataset.via);return}
   if(a==="xo-pdf"&&c){await accOrderPdf(c,"dl");return}
