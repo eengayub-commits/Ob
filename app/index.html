@@ -1471,7 +1471,7 @@ function tabCalc(c){
     <dl class="kv"><dt>الألمنيوم</dt><dd>${M(C.alu)}</dd><dt>الدهان</dt><dd>${M(C.paint)}</dd><dt>الإكسسوارات</dt><dd>${M(C.acc)}</dd><dt>المسامير والزوايا</dt><dd>${M(C.screw)}</dd><dt>تيب الحماية</dt><dd>${M(C.tape)}</dd><dt>الزجاج</dt><dd>${M(C.glass)}</dd><dt>الربل</dt><dd>${M(C.rubber)}</dd><dt>إجمالي المواد</dt><dd style="font-size:1.1rem">${M(C.total)}</dd>
     ${net?`<dt>${c.quoteNet?"قيمة العرض قبل الضريبة":"قيمة العقد"}</dt><dd>${M(net)}</dd><dt>الفرق قبل العمالة والتركيب</dt><dd class="${net-C.total>=0?"pos":"neg"}">${M(net-C.total)}</dd>`:""}</dl>
     <p class="small muted" style="margin:0">التكلفة تقديرية من أسعار الإعدادات. الربح الفعلي يُحسب من فواتير المشتريات في تبويب «المشتريات والأرباح».</p></div>`;
-  return stageBar(c)+srcBar+head+s1+s2+s3+s4+s5+s6+s7+s8;
+  return stageBar(c)+srcBar+head+s1+calcEditCard(c)+calcChatBox(c)+s2+s3+s4+s5+s6+s7+s8;
 }
 
 function pendingReadNote(c){const X=c.measExtract;return X&&X.rows&&X.rows.length&&!X.appliedAt?`<div class="card"><div class="note">قُرئ كشف المقاسات النهائية (<span class="num">${X.rows.length}</span> سطر) لكن النتيجة لم تُضف للمقاسات النهائية بعد، لذلك لا يظهر الحساب.</div><div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="ex-apply">إضافة النتيجة إلى المقاسات النهائية</button><button data-act="tab" data-tab="meas">مراجعتها أولاً في المقاسات النهائية</button></div></div>`:""}
@@ -2408,6 +2408,8 @@ async function act(el){
   if(a==="ao-hide"&&c){await write(c._id,{aluOrderHide:[...new Set([...(c.aluOrderHide||[]),el.dataset.k])]});toast("حُذف الصنف من الطلب، تقدر ترجعه من أسفل الجدول",{kind:"info"});return}
   if(a==="ao-unhide"&&c){await write(c._id,{aluOrderHide:(c.aluOrderHide||[]).filter(n=>n!==el.dataset.k)});return}
   if(a==="ao-reset"&&c){if(S.confirm!=="ao-reset"){S.confirm="ao-reset";render();clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null;render()},5000);return}S.confirm=null;if(await write(c._id,{aluOrder:null,aluOrderName:null,aluOrderNotes:null,aluOrderHide:[],aluOrderExtra:[]}))toast("رجع الطلب لحساب البرنامج");return}
+  if(a==="cc-send"&&c){const t=document.getElementById("cc-in");await calcChat(c,t&&t.value);return}
+  if(a==="cc-undo"&&c){const i=+el.dataset.i;const ch=clone(c.calcChat||[]);const m=ch[i];if(!m||!m.undo)return;const u=m.undo;m.undone=true;delete m.undo;if(await write(c._id,{...u,calcChat:ch}))toast("تم التراجع عن تعديل Claude");return}
   if(a==="wt-read"&&c){await wtRead(c);return}
   if(a==="wt-apply"&&c){const W=c.workerTakeoff;if(!W)return;const o={...(c.aluOrder||{})};const by={};W.rows.forEach(r=>{if(r.match)by[r.match]=(by[r.match]||0)+N(r.qty)});Object.entries(by).forEach(([n,q])=>o[n]=q);
     if(await write(c._id,{aluOrder:o}))toast(`تم اعتماد أرقام العامل لـ ${Object.keys(by).length} صنف في الطلب`,{kind:"ok"});return}
@@ -2460,6 +2462,7 @@ document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if
 const NAV_SEL='input:not([type=file]):not([type=checkbox]):not([type=hidden]):not([disabled]),select:not([disabled])';
 window.addEventListener("keydown",e=>{
   const el=e.target;if(el&&el.id==="q-addn"){if(e.key==="Enter"){e.preventDefault();e.stopPropagation();act({dataset:{act:"q-addn"}})}return}
+  if(el&&el.id==="cc-in"){if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();act({dataset:{act:"cc-send"}})}else e.stopPropagation();return}
   if(el&&el.id==="exc-in"){if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();e.stopPropagation();act({dataset:{act:"exc-send"}})}else e.stopPropagation();return}
   if(el&&(el.id==="p-addn"||el.id==="g-addn")){if(e.key==="Enter"){e.preventDefault();e.stopPropagation();act({dataset:{act:el.id}})}return}
   if(el&&el.id==="ex-addn"){if(e.key==="Enter"){e.preventDefault();e.stopPropagation();act({dataset:{act:"ex-addn"}})}return}
@@ -2522,7 +2525,7 @@ const onField=e=>{const el=e.target;
 };
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.num){const v=toLat(el.value).replace(/[^\d.\-]/g,"");if(v!==el.value){let a=null;try{a=el.selectionStart}catch(_){}el.value=v;try{if(a!=null)el.setSelectionRange(Math.min(a,v.length),Math.min(a,v.length))}catch(_){}}}},true);
 document.addEventListener("input",onField);
-document.addEventListener("input",e=>{if(e.target&&e.target.id==="exc-in")S.excDraft=e.target.value});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="exc-in")S.excDraft=e.target.value;if(e.target&&e.target.id==="cc-in")S.ccDraft=e.target.value});
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.ib&&el.tagName!=="SELECT"){const i=el.dataset.ib.lastIndexOf("|");(S.draft["ib:"+el.dataset.ib.slice(0,i)]=S.draft["ib:"+el.dataset.ib.slice(0,i)]||{})[el.dataset.ib.slice(i+1)]=toLat(el.value)}});
 /* drag & drop / paste anywhere in a client file → smart intake */
 (()=>{let depth=0;const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");const can=()=>S.id&&S.canWrite&&S.assets&&!S.settings;
@@ -2590,7 +2593,7 @@ document.addEventListener("change",async e=>{
   }
 });
 window.addEventListener("hashchange",fromHash);
-document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.spectxt){S.openSpecTxt=d.open;return}if(d.dataset&&d.dataset.en){S.openEn=d.open;return}if(d.dataset&&d.dataset.shop){if(d.open)S.openShop=d.dataset.shop;else if(S.openShop===d.dataset.shop)S.openShop=null;return}if(d.dataset&&d.dataset.ri!=null){if(d.open)S.openRecipe=+d.dataset.ri;else if(S.openRecipe===+d.dataset.ri)S.openRecipe=null}},true);
+document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.calcedit){S.openCalcEdit=d.open;return}if(d.dataset&&d.dataset.spectxt){S.openSpecTxt=d.open;return}if(d.dataset&&d.dataset.en){S.openEn=d.open;return}if(d.dataset&&d.dataset.shop){if(d.open)S.openShop=d.dataset.shop;else if(S.openShop===d.dataset.shop)S.openShop=null;return}if(d.dataset&&d.dataset.ri!=null){if(d.open)S.openRecipe=+d.dataset.ri;else if(S.openRecipe===+d.dataset.ri)S.openRecipe=null}},true);
 
 /* ---------- smart document intake: drop any file → classify → extract → review → auto-fill ---------- */
 const DOC_TYPES={
@@ -3504,6 +3507,63 @@ function wtCard(c){
     ${S.canWrite?`<label class="fld"><span>توضيح لـ Claude (اختياري)</span><textarea data-cf="wtNote" rows="2" placeholder="مثال: ATABTAR يعني ادابتور 32 · TABSA + COVER يعني طبشة 4.5 كرتن وول + غطاء خارجي 5 سم · HALK ROYAL 3 SEKKA حلق رويال 3 مجاري">${esc(c.wtNote||"")}</textarea></label>`:""}
     ${((c.files||{}).workerTakeoff||[]).length&&S.canWrite?`<div class="toolbar" style="justify-content:flex-start">${st.busy?`<span class="spin" aria-hidden="true"></span><span class="small">${esc(st.msg||"")}</span>`:S.sample?`<button class="primary" data-act="wt-read">${W?"إعادة القراءة والمقارنة":"قراءة الحصر ومقارنته"}</button>`:`<span class="small muted">القراءة تعمل داخل Claude.</span>`}${st.err?`<span class="small neg">${esc(st.err)}</span>`:""}</div>`:""}
     ${table}</div>`}
+
+/* ---------- quantities: edit window templates + chat with Claude that fixes the take-off ---------- */
+function calcEditCard(c){
+  const A=c.alu||[];if(!A.length||calcSrc(c)==="pre")return"";
+  return `<details class="card cedit" ${S.openCalcEdit?"open":""} data-calcedit="1"><summary><b>تعديل قوالب الشبابيك</b> <span class="small muted">غيّر قالب أي شباك أو مقاسه، والحساب يتحدّث فوراً</span></summary>
+    <div class="tablebox"><table class="qitems"><thead><tr><th>الكود</th><th>الدور</th><th>قالب الحساب</th><th>العرض مم</th><th>الارتفاع مم</th><th>العدد</th><th>الوصف</th></tr></thead><tbody>
+    ${A.map((r,i)=>`<tr><td><b>${esc(r.ref)}</b></td><td>${esc(r.floor||"")}</td><td>${recCell(r)}</td><td>${mCell(r,i,"w","74px","",true)}</td><td>${mCell(r,i,"h","74px","",true)}</td><td>${mCell(r,i,"qty","52px","",true)}</td><td class="small muted" style="white-space:normal;min-width:220px">${esc(String(r.note||"").slice(0,90))}</td></tr>`).join("")}
+    </tbody></table></div></details>`}
+function calcChatBox(c){const msgs=c.calcChat||[];const st=S.ex["cc:"+c._id]||{};const can=S.canWrite&&S.sample;
+  return `<div class="card exchat"><div class="exc-h"><b>النقاش مع Claude حول الحساب</b><span class="small muted">اكتب أي خطأ تشوفه في الحصر أو الطلب، ويصلّحه Claude مباشرة ويشرح وش غيّر. وتقدر تتراجع عن أي تعديل.</span></div>
+    ${msgs.length?`<div class="exc-list">${msgs.map((m,i)=>`<div class="exc-msg ${m.role}"><span class="exc-who">${m.role==="user"?"أنت":"Claude"}</span><div>${esc(m.text).replace(/\n/g,"<br>")}</div>${m.role==="ai"&&m.undo&&S.canWrite&&!m.undone?`<button class="ghost small" data-act="cc-undo" data-i="${i}" style="margin-top:6px">↺ تراجع عن هذا التعديل</button>`:m.undone?`<div class="small muted">تم التراجع</div>`:""}</div>`).join("")}</div>`:""}
+    ${st.busy?`<div class="exc-busy"><span class="spin" aria-hidden="true"></span><span class="small">Claude يراجع الحساب…</span></div>`:""}${st.err?`<div class="small neg">${esc(st.err)}</div>`:""}
+    ${can?`<div class="exc-in"><textarea id="cc-in" rows="2" placeholder="مثال: الشبابيك 5 و12 قلاب مو مفصلي · حلق البوكس خله 1.8 بند واحد · زد 2 عود احتياط على الدرفة · الأدابتور 32 خله 10 عود" ${st.busy?"disabled":""}>${esc(S.ccDraft||"")}</textarea><button class="primary" data-act="cc-send" ${st.busy?"disabled":""}>إرسال</button></div>`:(!S.sample?`<div class="small muted">النقاش يعمل عند فتح البرنامج داخل Claude.</div>`:"")}
+  </div>`}
+async function calcChat(c,text){
+  text=String(text||"").trim();if(!text)return;if(!S.sample){toast("النقاش يعمل داخل Claude");return}
+  const cid=c._id;S.ex["cc:"+cid]={busy:true};S.ccDraft="";const chat=[...(c.calcChat||[]),{role:"user",text,at:new Date().toISOString()}];await write(cid,{calcChat:chat});render();
+  try{const T=takeoff(c,S.cfg);const rows=aluOrderRows(c,T,true);
+    const wins=(c.alu||[]).map(r=>({ref:r.ref,floor:r.floor||"",template:r.recipe,w:r.w,h:r.h,qty:r.qty,desc:String(r.note||"").slice(0,120)}));
+    const recs=(S.cfg.recipes||[]).map(r=>({id:r.id,name:r.name,pieces:(r.pieces||[]).map(x=>`${x.n}× ${x.p} = ${x.f}`)}));
+    const prof=rows.map(r=>({key:r.key,shown_name:r.name,calculated_bars:r.calc,order_bars:r.bars,note:r.note,hidden:!!r.hidden,custom:!!r.custom}));
+    const hist=chat.slice(-8,-1).map(m=>`${m.role==="user"?"USER":"ASSISTANT"}: ${m.text}`).join("\n");
+    const prompt=`You are Claude inside the production program of Al Qimma Tower Factory (aluminium & glass, Riyadh). You help the engineer fix the ALUMINIUM TAKE-OFF of project "${clientTitle(c)}".
+Factory rules: bars are 6 m; mitred cuts +5 cm per end (frames, sashes, fly-screen sashes), straight cuts +1 cm (beads, mullions, interlocks, transoms); Royal sliding = roy-* templates, Saraya = sar-*; awnings (قلاب) use sar-awning; curtain wall uses cw-*; push-out windows cw-pushwin; doors sar-door1 / sar-door2.
+WINDOWS (final measurements, mm): ${JSON.stringify(wins)}
+AVAILABLE TEMPLATES: ${JSON.stringify(recs)}
+CURRENT ORDER LINES (key = profile; shown_name = name printed in the order): ${JSON.stringify(prof)}
+${hist?`EARLIER CONVERSATION:\n${hist}\n`:""}THE ENGINEER NOW SAYS (Arabic):
+"""${text}"""
+Fix what he asks using ONLY these actions (keep them minimal and exact):
+- {"type":"set_template","refs":["5","12"],"template":"<template id>"}  change the calculation template of windows
+- {"type":"set_size","ref":"5","w":1500,"h":1200,"qty":1}  correct a window size or count (mm)
+- {"type":"set_bars","key":"<profile key>","bars":12}  set the ordered bars of a profile line
+- {"type":"rename","key":"<profile key>","name":"<new printed name>"}  e.g. change thickness in the name
+- {"type":"note","key":"<profile key>","note":"<text>"}
+- {"type":"hide","key":"<profile key>"} / {"type":"unhide","key":"<profile key>"}
+- {"type":"add_item","name":"<profile name>","bars":10,"note":""}  add a line not produced by the calculation
+If the request is a question, answer it and return no actions. If something is unclear, ask in reply_ar and return no actions.
+Reply with ONLY this JSON: {"reply_ar":"short clear Arabic reply: what you changed (with refs/names and old → new numbers) or your answer","actions":[]}`;
+    const out=await S.sample.json(prompt,{modelTier:"complex"});
+    const c2=S.clients.find(x=>x._id===cid)||c;const before={alu:clone(c2.alu||[]),aluOrder:clone(c2.aluOrder||{}),aluOrderName:clone(c2.aluOrderName||{}),aluOrderNotes:clone(c2.aluOrderNotes||{}),aluOrderHide:clone(c2.aluOrderHide||[]),aluOrderExtra:clone(c2.aluOrderExtra||[])};
+    const nx=clone(before);let n=0;const rids=new Set((S.cfg.recipes||[]).map(r=>r.id));
+    (out&&out.actions||[]).forEach(a=>{try{
+      if(a.type==="set_template"&&rids.has(a.template)){const rc=recipeById(a.template);(a.refs||[]).map(String).forEach(ref=>nx.alu.forEach(r=>{if(String(r.ref)===ref){r.recipe=rc.id;r.system=rc.system;r.type=rc.name;n++}}))}
+      else if(a.type==="set_size"){nx.alu.forEach(r=>{if(String(r.ref)===String(a.ref)){if(N(a.w))r.w=N(a.w);if(N(a.h))r.h=N(a.h);if(N(a.qty))r.qty=N(a.qty);n++}})}
+      else if(a.type==="set_bars"&&a.key){nx.aluOrder[a.key]=Math.max(0,Math.round(N(a.bars)));n++}
+      else if(a.type==="rename"&&a.key&&a.name){nx.aluOrderName[a.key]=String(a.name);n++}
+      else if(a.type==="note"&&a.key){nx.aluOrderNotes[a.key]=String(a.note||"");n++}
+      else if(a.type==="hide"&&a.key){if(!nx.aluOrderHide.includes(a.key))nx.aluOrderHide.push(a.key);n++}
+      else if(a.type==="unhide"&&a.key){nx.aluOrderHide=nx.aluOrderHide.filter(k=>k!==a.key);n++}
+      else if(a.type==="add_item"&&a.name){nx.aluOrderExtra.push({id:uid(),name:String(a.name),qty:Math.max(0,N(a.bars)),note:String(a.note||"")});n++}
+    }catch(e){}});
+    const msg={role:"ai",text:toLat(String(out&&out.reply_ar||"تمت المراجعة.")),at:new Date().toISOString()};if(n)msg.undo=before;
+    S.ex["cc:"+cid]={busy:false};await write(cid,{...(n?nx:{}),calcChat:[...chat,msg]});
+    if(n)toast(`طبّق Claude ${n} تعديل على الحساب`,{kind:"ok"});
+  }catch(e){S.ex["cc:"+cid]={busy:false,err:String(sampleErr(e)).replace("الكشف","الطلب")};S.ccDraft=text}
+  render();setTimeout(()=>{const l=document.querySelectorAll(".exc-list");const x=l[l.length-1];if(x)x.scrollTop=x.scrollHeight},30)}
 
 /* ---------- boot ---------- */
 fromHash();
