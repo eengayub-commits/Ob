@@ -632,16 +632,25 @@ function render(){
 
 /* ---------- take-off engine (حساب الكميات) ---------- */
 const P={
+  /* سحاب سرايا 10 سم (أسماء الـ Cutting List المعتمدة) */
   sFrame:"حلق سحاب 10سم سرايا سماكة 1.5مم", sSash:"درفة جنب سحاب سرايا سماكة 1.5مم زجاج 24مم", sScreen:"درفة سلك سحاب سرايا سماكة 1.3مم", sInter:"تحويلة (طبشة) شنكل سرايا 10سم",
-  rFrame:"حلق سحاب 12 سم رويال 1.8مم", rSash:"درفة جنب سحاب رويال 1.6مم زجاج 24", rInter:"تحويلة شنكل رويال 1.3مم", rScreen:"درفة سلك سحاب سرايا 1.2مم",
-  cFrame:"حلق مفصلات بوكس 10.5 سم 1.5 مم", cSash:"درفة 6 سم سرايا 1.5", bead24:"بركلوز مدبول 24 سماكة 1.3",
-  dFrame:"حلق 10.5سم مفصلات سرايا بوكس 1.8مم (باب)", dSash:"درفة 6سم سرايا 1.8مم (باب)", dKick:"قاطع كعب 12سم 1.3مم", bead1:"بركلوز سرايا سنجل 1.3مم"
+  sT:"قاطع تي 7سم سرايا مع برغي", sJoint:"وصلة سرايا سحاب",
+  /* سحاب رويال (مسميات المورد) */
+  rFrame:"حلق سحاب رويال 12سم 1.9مم", rSash:"درفة رويال 1.6مم", rInter:"طبشة شنكل رويال 1.5مم", rScreen:"درفة سلك سحاب سرايا 1.2مم",
+  rSekka:"سكة مع ثابت رويال 12سم 1.6مم", rAdapt:"ادبتور رويال 12سم 1.5مم", rJoint:"وصلة رويال 4 درفة", r3Frame:"حلق رويال 3 سكك 18سم 2مم",
+  /* بوكس ومفصلات وقلابات */
+  cFrame:"حلق مفصلات بوكس 10.5سم 1.5مم", cSash:"درفة مفصلات 4.5سم سرايا 1.5مم", fScreen:"درفة سلك ثابت سرايا 1.2مم", bead24:"بركلوز دبل 24مم",
+  /* أبواب */
+  dFrame:"حلق مفصلات بوكس 10.5سم 1.8مم (أبواب)", dSash:"درفة 6سم سرايا 1.8مم (باب)", dKick:"قاطع كعب باب 12سم", dInter:"انترلوك سرايا", bead1:"بركلوز سرايا سنجل 1.3مم",
+  /* كرتن وول SG-50 */
+  cwT95:"قاطع وسط ترانزوم 9.5سم سماكة 3مم", cwT55:"قاطع وسط ترانزوم 5.5سم", cwPlate:"طبشة بريشر SG50", cwCover:"كفر بريشر SG50 (غطاء خارجي 5سم)",
+  cwAdC:"ادابتور SG50 32مم - ملوّن", cwAdM:"ادابتور SG50 32مم - ميلفينش (بدون دهان)", poFrame:"حلق متحرك كارتن وول (بوش اوت)", poSash:"درفة متحرك كارتن وول (بوش اوت)"
 };
 const DEFAULT_CFG={
-  barLen:6000, trim:20, kerf:5, aluPrice:0, paintRate:0, glassPrice:0, tapeFactor:1, tapeRoll:100, tapePrice:0,
+  barLen:6000, trim:20, kerf:5, miterAllow:50, straightAllow:10, aluPrice:0, paintRate:0, glassPrice:0, tapeFactor:1, tapeRoll:100, tapePrice:0,
   specText:"",prices:{balustrade:400,sar_slide:450,sar_slide_fix:480,roy_slide:570,roy_slide_fix:580,cw:450,pushout:350,awning:350,awning_fix:350,fixed:350,door:550,casement:450},
   company:{nameAr:"مصنع برج القمة للأعمال المعدنية",nameEn:"AL QIMMA TOWER FACTORY",vat:"",cr:"",address:"",phone:"",email:"",website:"",bank:"",account:"",iban:"",logo:"",stamp:"",signature:""},
-  profiles:[[P.sFrame,1.10],[P.sSash,0.95],[P.sScreen,0.45],[P.sInter,0.40],[P.rFrame,1.65],[P.rSash,1.20],[P.rInter,0.45],[P.rScreen,0.42],[P.cFrame,1.25],[P.cSash,1.05],[P.bead24,0.25],[P.dFrame,1.50],[P.dSash,1.30],[P.dKick,1.10],[P.bead1,0.22]].map(([name,kg])=>({name,kg})),
+  profiles:[[P.sFrame,1.10],[P.sSash,0.95],[P.sScreen,0.45],[P.sInter,0.40],[P.sT,0.55],[P.sJoint,0.50],[P.rFrame,1.65],[P.rSash,1.20],[P.rInter,0.45],[P.rScreen,0.42],[P.rSekka,1.30],[P.rAdapt,0.50],[P.rJoint,0.60],[P.r3Frame,2.40],[P.cFrame,1.25],[P.cSash,0.85],[P.fScreen,0.40],[P.bead24,0.25],[P.dFrame,1.50],[P.dSash,1.30],[P.dKick,1.10],[P.dInter,0.60],[P.bead1,0.22],[P.cwT95,2.60],[P.cwT55,1.80],[P.cwPlate,0.45],[P.cwCover,0.35],[P.cwAdC,0.30],[P.cwAdM,0.30],[P.poFrame,0.90],[P.poSash,0.90]].map(([name,kg])=>({name,kg})),
   recipes:[
     {id:"sar-slide2",name:"شباك سحاب سرايا 10سم - درفتين",system:"سرايا",
       pieces:[{p:P.sFrame,n:2,f:"W"},{p:P.sFrame,n:2,f:"H"},{p:P.sSash,n:4,f:"W/2"},{p:P.sSash,n:4,f:"H-65"},{p:P.sScreen,n:2,f:"W/2"},{p:P.sScreen,n:2,f:"H-55"},{p:P.sInter,n:2,f:"H-65"}],
@@ -655,18 +664,46 @@ const DEFAULT_CFG={
       pieces:[{p:P.cFrame,n:2,f:"W"},{p:P.cFrame,n:2,f:"H"},{p:P.cSash,n:2,f:"W-30"},{p:P.cSash,n:2,f:"H-30"},{p:P.bead24,n:2,f:"W-130"},{p:P.bead24,n:2,f:"H-130"}],
       glass:[{n:1,w:"W-136",h:"H-136"}],
       acc:[{name:"مفصلات",unit:"حبة",q:"2",price:0},{name:"مقبض شباك",unit:"حبة",q:"1",price:0},{name:"زاوية تجميع",unit:"حبة",q:"8",price:0},{name:"جلدة درفة",unit:"م.ط",q:"2*((W-30)+(H-30))/1000",price:0},{name:"جلدة زجاج",unit:"م.ط",q:"4*((W-136)+(H-136))/1000",price:0}]},
+    {id:"sar-awning",name:"شباك قلاب سرايا (بوكس 10.5 + درفة 4.5 + سلك ثابت)",system:"سرايا",
+      pieces:[{p:P.cFrame,n:2,f:"W"},{p:P.cFrame,n:2,f:"H"},{p:P.cSash,n:2,f:"W-30"},{p:P.cSash,n:2,f:"H-30"},{p:P.bead24,n:2,f:"W-130"},{p:P.bead24,n:2,f:"H-130"},{p:P.fScreen,n:2,f:"W-30"},{p:P.fScreen,n:2,f:"H-30"}],
+      glass:[{n:1,w:"W-136",h:"H-136"}],
+      acc:[{name:"أذرعة قلاب",unit:"حبة",q:"2",price:0},{name:"مسكة قلاب (ضفدع)",unit:"حبة",q:"1",price:0},{name:"زاوية تجميع",unit:"حبة",q:"12",price:0},{name:"جلدة درفة",unit:"م.ط",q:"2*((W-30)+(H-30))/1000",price:0},{name:"جلدة زجاج",unit:"م.ط",q:"4*((W-136)+(H-136))/1000",price:0},{name:"سلك شبك",unit:"م²",q:"(W-30)*(H-30)/1000000",price:0}]},
+    {id:"roy-slide3",name:"شباك سحاب رويال 3 سكك 18سم - 3 درف",system:"رويال",approx:1,
+      pieces:[{p:P.r3Frame,n:2,f:"W"},{p:P.r3Frame,n:2,f:"H"},{p:P.rSash,n:6,f:"W/3+20"},{p:P.rSash,n:6,f:"H-70"},{p:P.rInter,n:3,f:"H-70"},{p:P.rScreen,n:2,f:"W/3+20"},{p:P.rScreen,n:2,f:"H-70"}],
+      glass:[{n:3,w:"W/3-90",h:"H-180"}],
+      acc:[{name:"عجلات سحاب",unit:"حبة",q:"6",price:0},{name:"عجلات سلك",unit:"حبة",q:"2",price:0},{name:"قفل سحاب",unit:"حبة",q:"2",price:0},{name:"ماسكة سحاب",unit:"حبة",q:"3",price:0},{name:"زاوية تجميع 4*4",unit:"حبة",q:"16",price:0},{name:"فرشة",unit:"م.ط",q:"6*((W/3)+(H-70))/1000",price:0},{name:"جلدة زجاج",unit:"م.ط",q:"6*((W/3-90)+(H-180))/1000",price:0}]},
+    {id:"roy-slide4",name:"شباك سحاب رويال 12سم - 4 درف",system:"رويال",approx:1,
+      pieces:[{p:P.rFrame,n:2,f:"W"},{p:P.rFrame,n:2,f:"H"},{p:P.rSash,n:8,f:"W/4+20"},{p:P.rSash,n:8,f:"H-70"},{p:P.rInter,n:4,f:"H-70"},{p:P.rJoint,n:1,f:"H-70"},{p:P.rScreen,n:4,f:"W/4+20"},{p:P.rScreen,n:4,f:"H-70"}],
+      glass:[{n:4,w:"W/4-90",h:"H-180"}],
+      acc:[{name:"عجلات سحاب",unit:"حبة",q:"8",price:0},{name:"عجلات سلك",unit:"حبة",q:"4",price:0},{name:"قفل سحاب",unit:"حبة",q:"2",price:0},{name:"ماسكة سحاب",unit:"حبة",q:"4",price:0},{name:"زاوية تجميع 4*4",unit:"حبة",q:"24",price:0}]},
+    {id:"sar-door2",name:"باب مفصلي سرايا - درفتين",system:"سرايا",
+      pieces:[{p:P.dFrame,n:1,f:"W"},{p:P.dFrame,n:2,f:"H",e:1},{p:P.dKick,n:1,f:"W-140.4",e:0},{p:P.dSash,n:4,f:"(W-30)/2"},{p:P.dSash,n:4,f:"H-15"},{p:P.dInter,n:1,f:"H-15",e:0},{p:P.bead24,n:4,f:"(W-30)/2-120"},{p:P.bead24,n:4,f:"H-300"}],
+      glass:[{n:2,w:"(W-30)/2-126",h:"H-306"}],
+      acc:[{name:"مفصلات باب",unit:"حبة",q:"6",price:0},{name:"قفل باب",unit:"حبة",q:"1",price:0},{name:"مقبض باب (طقم)",unit:"طقم",q:"1",price:0},{name:"ترباس",unit:"حبة",q:"2",price:0},{name:"زاوية تجميع",unit:"حبة",q:"12",price:0}]},
+    {id:"cw-fix",name:"واجهة كرتن وول ثابتة (ترانزوم 9.5)",system:"كرتن وول",approx:1,
+      pieces:[{p:P.cwT95,n:2,f:"H",e:0},{p:P.cwT95,n:2,f:"W",e:0},{p:P.cwPlate,n:2,f:"H",e:0},{p:P.cwPlate,n:2,f:"W",e:0},{p:P.cwCover,n:2,f:"H",e:0},{p:P.cwCover,n:2,f:"W",e:0},{p:P.cwAdC,n:1,f:"W-95",e:0},{p:P.cwAdC,n:1,f:"H-95",e:0},{p:P.cwAdM,n:1,f:"W-95",e:0},{p:P.cwAdM,n:1,f:"H-95",e:0}],
+      glass:[{n:1,w:"W-110",h:"H-110"}],
+      acc:[{name:"سيليكون استركشر",unit:"م.ط",q:"2*(W+H)/1000",price:0},{name:"جلدة زجاج",unit:"م.ط",q:"2*((W-110)+(H-110))/1000",price:0}]},
+    {id:"cw-push",name:"واجهة كرتن وول مع بوش اوت (ترانزوم 9.5)",system:"كرتن وول",approx:1,
+      pieces:[{p:P.cwT95,n:2,f:"H",e:0},{p:P.cwT95,n:3,f:"W",e:0},{p:P.cwPlate,n:2,f:"H",e:0},{p:P.cwPlate,n:3,f:"W",e:0},{p:P.cwCover,n:2,f:"H",e:0},{p:P.cwCover,n:3,f:"W",e:0},{p:P.cwAdC,n:2,f:"W-95",e:0},{p:P.cwAdC,n:2,f:"H/2-95",e:0},{p:P.cwAdM,n:2,f:"W-95",e:0},{p:P.cwAdM,n:2,f:"H/2-95",e:0},{p:P.poFrame,n:2,f:"W-99"},{p:P.poFrame,n:2,f:"H/2-99"},{p:P.poSash,n:2,f:"W-103"},{p:P.poSash,n:2,f:"H/2-103"}],
+      glass:[{n:1,w:"W-110",h:"H/2-110"},{n:1,w:"W-116",h:"H/2-116"}],
+      acc:[{name:"أذرعة بوش اوت",unit:"حبة",q:"2",price:0},{name:"مسكة بوش اوت",unit:"حبة",q:"1",price:0},{name:"سيليكون استركشر",unit:"م.ط",q:"2*(W+H)/1000",price:0}]},
+    {id:"cw-pushwin",name:"شباك بوش اوت (حلق ودرفة متحرك كارتن وول)",system:"كرتن وول",
+      pieces:[{p:P.poFrame,n:2,f:"W-4"},{p:P.poFrame,n:2,f:"H-4"},{p:P.poSash,n:2,f:"W-8"},{p:P.poSash,n:2,f:"H-8"}],
+      glass:[{n:1,w:"W-21",h:"H-21"}],
+      acc:[{name:"أذرعة بوش اوت",unit:"حبة",q:"2",price:0},{name:"مسكة بوش اوت",unit:"حبة",q:"1",price:0},{name:"زاوية تجميع",unit:"حبة",q:"8",price:0}]},
     {id:"sar-fix",name:"شباك ثابت سرايا",system:"سرايا",
       pieces:[{p:P.cFrame,n:2,f:"W"},{p:P.cFrame,n:2,f:"H"},{p:P.bead24,n:2,f:"W-70"},{p:P.bead24,n:2,f:"H-70"}],
       glass:[{n:1,w:"W-76",h:"H-76"}],
       acc:[{name:"زاوية تجميع",unit:"حبة",q:"4",price:0},{name:"جلدة زجاج",unit:"م.ط",q:"4*((W-76)+(H-76))/1000",price:0}]},
     {id:"sar-door1",name:"باب مفصلي سرايا - درفة واحدة",system:"سرايا",
-      pieces:[{p:P.dFrame,n:1,f:"W"},{p:P.dFrame,n:2,f:"H"},{p:P.dSash,n:2,f:"W-30"},{p:P.dSash,n:2,f:"H-15"},{p:P.dKick,n:1,f:"W-150"},{p:P.bead1,n:2,f:"W-150"},{p:P.bead1,n:2,f:"H-300"}],
+      pieces:[{p:P.dFrame,n:1,f:"W"},{p:P.dFrame,n:2,f:"H",e:1},{p:P.dSash,n:2,f:"W-30"},{p:P.dSash,n:2,f:"H-15"},{p:P.dKick,n:1,f:"W-140.4",e:0},{p:P.bead24,n:2,f:"W-150"},{p:P.bead24,n:2,f:"H-300"}],
       glass:[{n:1,w:"W-156",h:"H-306"}],
       acc:[{name:"مفصلات باب",unit:"حبة",q:"3",price:0},{name:"قفل باب",unit:"حبة",q:"1",price:0},{name:"مقبض باب (طقم)",unit:"طقم",q:"1",price:0},{name:"زاوية تجميع",unit:"حبة",q:"8",price:0},{name:"جلدة درفة",unit:"م.ط",q:"2*((W-30)+(H-15))/1000",price:0},{name:"جلدة زجاج",unit:"م.ط",q:"4*((W-156)+(H-306))/1000",price:0}]}
   ]
 };
 const clone=o=>JSON.parse(JSON.stringify(o));
-{const sc={"sar-slide2":24,"roy-slide2":24,"sar-case1":16,"sar-fix":8,"sar-door1":16};DEFAULT_CFG.recipes.forEach(r=>{r.acc.push({name:"مسامير تجميع",unit:"حبة",q:String(sc[r.id]||16),price:0,cat:"screw"},{name:"براغي تثبيت مع فيشر",unit:"حبة",q:r.id==="sar-door1"?"(2*H+W)/400":"2*(W+H)/400",price:0,cat:"screw"})})}
+{const sc={"sar-slide2":24,"roy-slide2":24,"roy-slide3":32,"roy-slide4":40,"sar-case1":16,"sar-awning":16,"sar-fix":8,"sar-door1":16,"sar-door2":24,"cw-fix":8,"cw-push":16,"cw-pushwin":8};DEFAULT_CFG.recipes.forEach(r=>{r.acc.push({name:"مسامير تجميع",unit:"حبة",q:String(sc[r.id]||16),price:0,cat:"screw"},{name:"براغي تثبيت مع فيشر",unit:"حبة",q:/door/.test(r.id)?"(2*H+W)/400":"2*(W+H)/400",price:0,cat:"screw"})})}
 S.cfg=clone(DEFAULT_CFG);S.cfgSaved=false;S.settings=false;S.cfgDraft=null;
 const recipeById=id=>(S.cfg.recipes||[]).find(r=>r.id===id)||null;
 
@@ -686,17 +723,19 @@ function ev(expr,W,H){
   try{const v=add();return i===s.length&&isFinite(v)?v:NaN}catch(e){return NaN}
 }
 
+/* mitred ends per profile (memory rules): frames, sashes and fly-screen sashes are mitred both ends; beads, mullions, interlocks, kick plates and transoms are straight */
+function cutEnds(name){name=String(name||"");if(/بركلوز|قاطع|شنكل|طبشة|تحويلة|انترلوك|كعب|ترانزوم|بريشر|كفر|ادابتور|ادبتور|وصلة|سكة/.test(name))return/ادبتور رويال/.test(name)?1:0;return/حلق|درف|سلك/.test(name)?2:0}
 /* first-fit decreasing into bars */
 function pack(list,cfg){
   const usable=N(cfg.barLen)-N(cfg.trim),kerf=N(cfg.kerf);
-  const sorted=[...list].sort((a,b)=>b.len-a.len);const bars=[],over=[];
+  const L=pc=>pc.cut||pc.len;const sorted=[...list].sort((a,b)=>L(b)-L(a));const bars=[],over=[];
   for(const pc of sorted){
-    if(pc.len>usable){over.push(pc);continue}
-    let b=bars.find(b=>b.rem>=pc.len);
+    if(L(pc)>usable){over.push(pc);continue}
+    let b=bars.find(b=>b.rem>=L(pc));
     if(!b){b={pieces:[],rem:usable};bars.push(b)}
-    b.pieces.push(pc);b.rem=Math.max(0,b.rem-pc.len-kerf);
+    b.pieces.push(pc);b.rem=Math.max(0,b.rem-L(pc)-kerf);
   }
-  bars.forEach(b=>{b.used=sum(b.pieces,p=>p.len);b.off=N(cfg.barLen)-b.used});
+  bars.forEach(b=>{b.used=sum(b.pieces,p=>L(p));b.off=N(cfg.barLen)-b.used});
   return{bars,over};
 }
 
@@ -706,15 +745,17 @@ const calcSrc=c=>c.calcSrc==="pre"&&(c.prelim||[]).length?"pre":"final";
 function takeoff(c,cfg,src){
   const kgOf={};(cfg.profiles||[]).forEach(p=>kgOf[p.name]=N(p.kg));
   const g=c.colors?.glass||{};const gSpec=[g.type,g.thickness,g.color].filter(Boolean).join(" ")||"زجاج";
-  const pieces={},acc={},glass=[],warn=[],perUnit=[];let units=0;
+  const pieces={},acc={},glass=[],warn=[],perUnit=[],approxSet=new Set();let units=0;
   for(const row of calcSrcRows(c,src)){
     const r=recipeById(row.recipe);const q=N(row.qty)||1;
     if(!r){warn.push(`«${row.ref}» بدون قالب حساب، اختر له نوعاً من تبويب المقاسات.`);continue}
+    if(r.approx)approxSet.add(r.name);
     const W=N(row.w),H=N(row.h);units+=q;const det={ref:row.ref,recipe:r.name,q,W,H,pcs:[],gl:[],floor:row.floor||"",note:row.note||""};
     for(const pc of r.pieces||[]){
       const len=Math.round(ev(pc.f,W,H)),n=Math.round(N(pc.n))*q;
       if(!(len>0)){warn.push(`معادلة «${pc.f}» في ${r.name} أعطت قيمة غير صحيحة للمرجع ${row.ref}.`);continue}
-      (pieces[pc.p]=pieces[pc.p]||[]);for(let k=0;k<n;k++)pieces[pc.p].push({len,ref:row.ref});
+      const ends=pc.e!=null?N(pc.e):cutEnds(pc.p);const cut=len+(ends>0?ends*N(cfg.miterAllow??50):N(cfg.straightAllow??10));
+      (pieces[pc.p]=pieces[pc.p]||[]);for(let k=0;k<n;k++)pieces[pc.p].push({len,cut,ref:row.ref});
       det.pcs.push({p:pc.p,len,n,f:pc.f});
     }
     for(const gl of r.glass||[]){
@@ -728,6 +769,7 @@ function takeoff(c,cfg,src){
     }
     perUnit.push(det);
   }
+  if(approxSet.size)warn.unshift(`قوالب بخصومات تقريبية تحتاج اعتمادك: ${[...approxSet].join("، ")}. أرسل Cutting List فعلي لها لضبط الخصومات.`);
   for(const r of c.glass||[])glass.push({ref:r.ref,spec:[r.type,r.thick,r.color].filter(Boolean).join(" "),w:N(r.w),h:N(r.h),qty:N(r.qty)||1,src:"manual"});
   const profiles=Object.entries(pieces).map(([name,list])=>{
     const {bars,over}=pack(list,cfg);const net=sum(list,p=>p.len);const nb=bars.length+over.length;
@@ -983,7 +1025,7 @@ async function runExtract(c){
 }
 
 function exRecipeDefault(r){const ids=(S.cfg.recipes||[]).map(x=>x.id);const pick=id=>ids.includes(id)?id:ids[0];
-  if(r.group==="bath_door")return /D|باب/i.test(r.ref)?pick("sar-door1"):pick("sar-case1");
+  if(r.group==="bath_door")return /D|باب/i.test(r.ref)?pick("sar-door1"):pick("sar-awning");
   return pick("sar-slide2")}
 
 function sheetsCard(c){
@@ -1115,21 +1157,21 @@ async function makePdf(c,src,mode){
 const KINDS={
   sliding2:["شباك سحاب درفتين","Sliding window - 2 sashes","sar-slide2",{base:"sliding",n:2}],
   sliding2f:["شباك سحاب درفتين مع ثابت","Sliding window - 2 sashes with fixed panel","sar-slide2",{base:"sliding",n:2,fix:1}],
-  sliding3:["شباك سحاب 3 درف","Sliding window - 3 sashes","sar-slide2",{base:"sliding",n:3}],
-  sliding3f:["شباك سحاب 3 درف مع ثابت","Sliding window - 3 sashes with fixed panel","sar-slide2",{base:"sliding",n:3,fix:1}],
-  sliding4:["شباك سحاب 4 درف","Sliding window - 4 sashes","sar-slide2",{base:"sliding",n:4}],
-  sliding4f:["شباك سحاب 4 درف مع ثابت","Sliding window - 4 sashes with fixed panel","sar-slide2",{base:"sliding",n:4,fix:1}],
-  cw_fixed:["كارتن وول","Curtain wall - fully fixed","sar-fix",{base:"cw",cw:"fixed"}],
-  cw_pushout:["كارتن وول مع فتحة بوش اوت","Curtain wall with push-out vent","sar-fix",{base:"cw",cw:"pushout"}],
-  cw_door:["كارتن وول مع باب مفصلي","Curtain wall with hinged door","sar-fix",{base:"cw",cw:"door"}],
-  cw_swing:["كارتن وول مع باب مروحة","Curtain wall with double-action (swing) door","sar-fix",{base:"cw",cw:"swing"}],
-  pushwin:["شبابيك كارتن وول تفتح للخارج","Push-out window - opens outside","sar-case1",{base:"awning",pushout:1,unit:1}],
+  sliding3:["شباك سحاب 3 درف","Sliding window - 3 sashes","roy-slide3",{base:"sliding",n:3}],
+  sliding3f:["شباك سحاب 3 درف مع ثابت","Sliding window - 3 sashes with fixed panel","roy-slide3",{base:"sliding",n:3,fix:1}],
+  sliding4:["شباك سحاب 4 درف","Sliding window - 4 sashes","roy-slide4",{base:"sliding",n:4}],
+  sliding4f:["شباك سحاب 4 درف مع ثابت","Sliding window - 4 sashes with fixed panel","roy-slide4",{base:"sliding",n:4,fix:1}],
+  cw_fixed:["كارتن وول","Curtain wall - fully fixed","cw-fix",{base:"cw",cw:"fixed"}],
+  cw_pushout:["كارتن وول مع فتحة بوش اوت","Curtain wall with push-out vent","cw-push",{base:"cw",cw:"pushout"}],
+  cw_door:["كارتن وول مع باب مفصلي","Curtain wall with hinged door","cw-fix",{base:"cw",cw:"door"}],
+  cw_swing:["كارتن وول مع باب مروحة","Curtain wall with double-action (swing) door","cw-fix",{base:"cw",cw:"swing"}],
+  pushwin:["شبابيك كارتن وول تفتح للخارج","Push-out window - opens outside","cw-pushwin",{base:"awning",pushout:1,unit:1}],
   casement1:["شباك مفصلي درفة واحدة","Casement window - 1 sash","sar-case1",{base:"casement",n:1}],
   casement1f:["شباك مفصلي درفة واحدة مع ثابت","Casement window - 1 sash with fixed panel","sar-case1",{base:"casement",n:1,fix:1}],
   casement2:["شباك مفصلي درفتين","Casement window - 2 sashes","sar-case1",{base:"casement",n:2}],
   casement2f:["شباك مفصلي درفتين مع ثابت","Casement window - 2 sashes with fixed panel","sar-case1",{base:"casement",n:2,fix:1}],
-  awning:["شباك قلاب","Top-hung (awning) window","sar-case1",{base:"awning"}],
-  awningf:["شباك قلاب مع ثابت","Top-hung (awning) window with fixed panel","sar-case1",{base:"awning",fix:1}],
+  awning:["شباك قلاب","Top-hung (awning) window","sar-awning",{base:"awning"}],
+  awningf:["شباك قلاب مع ثابت","Top-hung (awning) window with fixed panel","sar-awning",{base:"awning",fix:1}],
   fixed:["شباك ثابت","Fixed window","sar-fix",{base:"fixed"}],
   door1f:["باب مفصلي مع ثابت","Hinged door with fixed panel","sar-door1",{base:"door",n:1,fix:1}],
   door1:["باب مفصلي","Hinged door","sar-door1",{base:"door",n:1}],
@@ -1137,7 +1179,7 @@ const KINDS={
   door1fm:["باب مفصلي مع فورمايكا","Hinged door with formica panel","sar-door1",{base:"door",n:1,formica:1}],
   balustrade:["درابزين زجاج 12 مم شفاف","Glass balustrade - 12 mm clear","",{base:"balustrade"}],
   slidingdoor:["باب سحاب درفتين","Sliding door - 2 leaves","sar-slide2",{base:"sliding",n:2,door:1,legacy:1}],
-  door2:["باب مفصلي درفتين","Hinged door - 2 leaves","sar-door1",{base:"door",n:2,legacy:1}]
+  door2:["باب مفصلي درفتين","Hinged door - 2 leaves","sar-door2",{base:"door",n:2,legacy:1}]
 };
 const KOPT=k=>(KINDS[k]&&KINDS[k][3])||{base:"fixed"};
 const KIND_LIST=Object.entries(KINDS).filter(([,v])=>!(v[3]&&v[3].legacy));
