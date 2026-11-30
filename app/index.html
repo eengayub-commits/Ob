@@ -312,6 +312,7 @@ button.armed-ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .pl-add{margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:12px;display:grid;gap:8px}
 .pl-add-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .pl-gr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pl-lang{width:auto}.pl-lang button{padding:6px 12px}
 .pl-sum{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 </style>
 
@@ -647,7 +648,7 @@ const PL_LATE="تأخر عن تسليم الإنتاج";
 const PL_DAYS_AR=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"],PL_DAYS_EN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const PL_RULES={
   ar:["على جميع العمال الالتزام بتعليمات المشرف. التقاعس أو كثرة الكلام أثناء العمل يؤدي إلى إنذار، وتكرار الإنذار يؤدي إلى الخصم من قبل الإدارة.","التأخر عن تسليم الإنتاج المطلوب في موعده يؤدي إلى الخصم من المشرف."],
-  en:["All workers must follow the supervisor's instructions. Idling or excessive talking during work leads to a warning.","Repeated warnings lead to a salary deduction by the management. Late delivery of the planned production leads to a deduction from the supervisor."],
+  en:["All workers must follow the supervisor. Not working or talking too much during work = WARNING.","Many warnings = salary cut by the management. If the work is not ready on time = salary cut for the supervisor."],
   bn:["সকল কর্মীকে সুপারভাইজারের নির্দেশনা মেনে চলতে হবে। কাজের সময় অলসতা বা অতিরিক্ত কথা বললে সতর্কতা দেওয়া হবে।","বারবার সতর্কতা পেলে ব্যবস্থাপনা বেতন থেকে কেটে নেবে। নির্ধারিত সময়ে উৎপাদন সরবরাহে দেরি হলে সুপারভাইজারের বেতন থেকে কাটা হবে।"]};
 const PL_DEF_WORKERS=[["دراب","Darab"],["سيراج","Siraj"],["كامرول","Kamrul"],["نزرول","Nazrul"],["أبو الكلام","Abul Kalam"]];
 function planNorm(d){const p=d?JSON.parse(JSON.stringify(d)):{};
@@ -704,7 +705,7 @@ function planView(){
           <label class="fld pl-q">العدد<input type="number" data-pl="${tid}|qty" value="${esc(plV(t,"qty")??"")}" ${dis}></label>
           <label class="fld">الحالة<select data-pl="${tid}|status" class="pl-sel ${st[1]}" ${dis}>${Object.entries(PL_ST).map(([k,[l]])=>`<option value="${k}" ${k===(t.status||"plan")?"selected":""}>${l}</option>`).join("")}</select></label>
           ${t.status==="part"?`<label class="fld pl-q">المنجز<input type="number" data-pl="${tid}|doneQty" value="${esc(plV(t,"doneQty")??"")}" ${dis}></label>`:""}</div>
-        <label class="fld">البنود المطلوبة<textarea data-pl="${tid}|items" rows="2" ${dis}>${esc(plV(t,"items")||"")}</textarea></label>
+        <div class="pl-r1"><label class="fld pl-note">البنود المطلوبة<textarea data-pl="${tid}|items" rows="2" ${dis}>${esc(plV(t,"items")||"")}</textarea></label><label class="fld pl-note">بالإنجليزي للورقة <span class="small muted">${plLang()==="en"&&hasAr(t.items)&&!(t.itemsEn&&t.itemsSrc===t.items)?"(تُترجم تلقائياً عند الطباعة)":""}</span><textarea data-pl="${tid}|itemsEn" rows="2" dir="ltr" placeholder="Cut sliding windows W1-W10" ${dis}>${esc(plV(t,"itemsEn")||"")}</textarea></label></div>
         <div class="pl-r2"><span class="small muted">العمال:</span>${wChips(t.workers,"pl-tw",t.id)}</div>
         <div class="pl-r1"><label class="fld pl-note">ملاحظة / سبب التأخير<input data-pl="${tid}|note" value="${esc(plV(t,"note")||"")}" ${dis}></label>
           <label class="fld">نقل ليوم<input type="date" data-pl="${tid}|date" value="${esc(t.date)}" ${dis}></label>
@@ -721,7 +722,7 @@ function planView(){
     <div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="pl-add">إضافة المهمة</button></div></div>`:"";
   const undone=tasks.filter(t=>t.status!=="done").length;
   const head=`<div class="card"><div class="pl-head"><div><h3 style="margin:0">خطة الإنتاج اليومية</h3><div class="small muted">المشرف: <b>${esc(plWName(p.supervisor))}</b> · ${PL_DAYS_AR[plD(d).getDay()]} <span class="num">${d}</span> · <span class="num">${tasks.length}</span> مهمة</div></div>
-    <div class="toolbar"><button class="primary" data-act="pl-pdf" ${S.pdfBusy||!tasks.length?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة ورقة اليوم PDF"}</button><button data-act="pl-share" ${S.pdfBusy||!tasks.length?"disabled":""}>إرسال لشاهين واتساب</button><button class="ghost" data-act="pl-wpdf" ${S.pdfBusy?"disabled":""}>طباعة الأسبوع</button>${W_&&undone?`<button class="ghost" data-act="pl-carry">ترحيل غير المنجز لليوم التالي</button>`:""}</div></div>
+    <div class="toolbar"><span class="seg pl-lang" role="group" aria-label="لغة الورقة"><button data-act="pl-lang" data-v="en" aria-pressed="${plLang()==="en"}">English</button><button data-act="pl-lang" data-v="ar" aria-pressed="${plLang()==="ar"}">عربي</button></span><button class="primary" data-act="pl-pdf" ${S.pdfBusy||!tasks.length?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة ورقة اليوم PDF"}</button><button data-act="pl-share" ${S.pdfBusy||!tasks.length?"disabled":""}>إرسال لشاهين واتساب</button><button class="ghost" data-act="pl-wpdf" ${S.pdfBusy?"disabled":""}>طباعة الأسبوع</button>${W_&&undone?`<button class="ghost" data-act="pl-carry">ترحيل غير المنجز لليوم التالي</button>`:""}</div></div>
     ${strip}
     <div class="pl-tasks">${rows||`<p class="muted" style="margin:6px 0">لا توجد مهام لهذا اليوم. أضف مهمة من الأسفل.</p>`}</div>
     <p class="small muted" style="margin:0">بعد ما يرجّع شاهين الورقة: غيّر حالة كل مهمة (تم / جزئي مع العدد المنجز / متأخر مع السبب). تقدر تنقل أي مهمة ليوم ثاني من خانة «اليوم».</p>
@@ -752,7 +753,9 @@ function plTeamCard(){const p=S.plan;const W_=S.canWrite;
     ${p.workers.map(w=>`<tr><td><input data-plwk="${esc(w.id)}|name" value="${esc(w.name)}" ${W_?"":"disabled"}></td><td><input data-plwk="${esc(w.id)}|nameEn" value="${esc(w.nameEn||"")}" dir="ltr" ${W_?"":"disabled"}></td><td><input type="checkbox" data-plwk="${esc(w.id)}|active" ${w.active!==false?"checked":""} ${W_?"":"disabled"}></td><td>${W_?(S.confirm==="plk:"+w.id?`<button class="danger ghost armed" data-act="pl-kdel" data-id="${esc(w.id)}">تأكيد</button>`:`<button class="danger ghost" data-act="pl-kdel" data-id="${esc(w.id)}">حذف</button>`):""}</td></tr>`).join("")}
     </tbody></table></div>${W_?`<div class="toolbar" style="justify-content:flex-start"><button data-act="pl-kadd">+ إضافة عامل</button></div>`:""}</details>`}
 
+const plLang=()=>S.plan.sheetLang==="ar"?"ar":"en";
 async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
+  if(a==="pl-lang"){const v=el.dataset.v==="ar"?"ar":"en";if(S.canWrite&&db)await plSave(q=>{q.sheetLang=v});else{S.plan.sheetLang=v;render()}return}
   if(a==="pl-day"){S.plDate=el.dataset.d;S.confirm=null;render();return}
   if(a==="pl-wk"){S.plDate=plAdd(S.plDate||today(),N(el.dataset.n));render();return}
   if(a==="pl-nw"){const w=el.dataset.w;const l=S.plNew.workers||[];S.plNew.workers=l.includes(w)?l.filter(x=>x!==w):[...l,w];render();return}
@@ -789,17 +792,86 @@ async function planChange(el){
   if(el.dataset.plsup!=null){const f=el.dataset.plsup,v=toLat(el.value).trim();await plSave(q=>{q.supervisor[f]=v});return}
   if(el.dataset.plwk!=null){const i=el.dataset.plwk.lastIndexOf("|");const id=el.dataset.plwk.slice(0,i),f=el.dataset.plwk.slice(i+1);const v=f==="active"?el.checked:toLat(el.value).trim();S.plTeam=true;await plSave(q=>{const w=q.workers.find(x=>x.id===id);if(w)w[f]=v});return}
   if(el.dataset.pl!=null){const i=el.dataset.pl.lastIndexOf("|");const id=el.dataset.pl.slice(0,i),f=el.dataset.pl.slice(i+1);let v=el.value;delete S.plEd[el.dataset.pl];
-    if(f==="qty"||f==="doneQty")v=v===""?"":N(toLat(v));else if(f==="items"||f==="note")v=toLat(v);
+    if(f==="qty"||f==="doneQty")v=v===""?"":N(toLat(v));else if(f==="items"||f==="note"||f==="itemsEn")v=toLat(v);
     if(f==="date"&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return;
-    await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;t[f]=v;if(f==="date")t.order=Math.max(0,...q.tasks.filter(x=>x.date===v&&x.id!==id).map(x=>x.order||0))+1});
+    await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;t[f]=v;if(f==="itemsEn")t.itemsSrc=t.items;if(f==="date")t.order=Math.max(0,...q.tasks.filter(x=>x.date===v&&x.id!==id).map(x=>x.order||0))+1});
     if(f==="date")toast(`نُقلت المهمة إلى ${PL_DAYS_AR[plD(v).getDay()]} ${v}`,{kind:"ok"});return}
 }
 
-/* ---- printable daily sheet (A4 portrait) ---- */
+/* ---- printable daily sheet (A4 portrait) — simple English for the workers ---- */
 const BN_FONT="'Nirmala UI','Vrinda','Shonar Bangla','Noto Sans Bengali','Kohinoor Bangla',sans-serif";
 const TB=(x,y,s,size,anchor="middle",fill="#333")=>`<text x="${sx(x)}" y="${sx(y)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-family="${BN_FONT}">${esc(s)}</text>`;
+const PL_STAGE_EN={cut:"Cutting",asm:"Assembly",glz:"Glass fixing",acc:"Accessories",pack:"Packing & Loading",other:"Other"};
 function plWrap(s,max){const out=[];String(s||"").split("\n").forEach(par=>{let line="";par.split(/\s+/).filter(Boolean).forEach(w=>{if((line+" "+w).trim().length>max&&line){out.push(line);line=w}else line=(line+" "+w).trim()});if(line)out.push(line)});return out.length?out:[""]}
+const plProjEn=c=>{const pe=(S.plan.projEn||{})[c._id];const nm=c.nameEn||(pe&&pe.name)||c.name||"";const pj=c.project?((pe&&pe.project)||c.project):"";return{nm,pj}};
+const plItemsEn=t=>t.itemsEn&&t.itemsSrc===t.items?t.itemsEn:(hasAr(t.items)?(t.itemsEn||t.items):t.items||"");
+const plNoteEn=t=>t.noteEn&&t.noteSrc===t.note?t.noteEn:(hasAr(t.note)?(t.noteEn||t.note):t.note||"");
+/* translate Arabic text of the tasks to simple English once (Claude), saved in the plan so it can be edited */
+async function plTranslate(dates){if(!S.sample)return;const p=S.plan;const ts=p.tasks.filter(t=>dates.includes(t.date));const req=[];
+  ts.forEach(t=>{if(hasAr(t.items)&&!(t.itemsEn&&t.itemsSrc===t.items))req.push({k:"i:"+t.id,text:t.items});if(hasAr(t.note)&&!(t.noteEn&&t.noteSrc===t.note))req.push({k:"n:"+t.id,text:t.note})});
+  [...new Set(ts.map(t=>t.clientId).filter(Boolean))].forEach(id=>{const c=plClient(id);if(!c)return;const pe=(p.projEn||{})[id]||{};if(!c.nameEn&&hasAr(c.name)&&!pe.name)req.push({k:"pn:"+id,text:c.name,name:true});if(c.project&&hasAr(c.project)&&!pe.project)req.push({k:"pp:"+id,text:c.project})});
+  if(!req.length)return;
+  const out=await S.sample.json(`Translate these Arabic texts from an aluminium & glass factory (Riyadh) into VERY SIMPLE English for Bangladeshi factory workers with basic English.
+Rules: short words, no long sentences. Use common words: Cut, Assemble, Fix glass, Window, Door, Sliding, Fixed, Awning (top-hung), Hinged, Frame, Sash, Fly screen, Curtain wall, Pack, Load, Floor (Ground floor, First floor). Keep codes and numbers exactly (W1-W10, 2026-1041). Person and company names: write them in English letters (transliterate), e.g. لبنى حسين = Lubna Hussein, شركة = Co.
+Return ONLY JSON: {"t":[{"k":"<same k>","en":"<simple English>"}]}
+TEXTS: ${JSON.stringify(req.map(r=>({k:r.k,text:r.text})))}`,{modelTier:"fast"});
+  const m=Object.fromEntries(((out&&out.t)||[]).filter(x=>x&&x.k&&x.en).map(x=>[x.k,toLat(String(x.en)).trim()]));if(!Object.keys(m).length)return;
+  await plSave(q=>{q.projEn=q.projEn||{};q.tasks.forEach(t=>{if(m["i:"+t.id]){t.itemsEn=m["i:"+t.id];t.itemsSrc=t.items}if(m["n:"+t.id]){t.noteEn=m["n:"+t.id];t.noteSrc=t.note}});
+    Object.entries(m).forEach(([k,v])=>{const [a,id]=[k.slice(0,k.indexOf(":")),k.slice(k.indexOf(":")+1)];if(a==="pn"||a==="pp"){q.projEn[id]=q.projEn[id]||{};q.projEn[id][a==="pn"?"name":"project"]=v}})})}
 function plSheetSVGs(d,logo){const p=S.plan;const co=CO();const X1=30,X2=565,W=X2-X1;const dd=plD(d);
+  const tasks=p.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
+  const C=[["#",18],["Project",100],["Work",62],["Items",150],["Qty",32],["Workers",70],["Done",32],["Remarks",71]];
+  let x=X1;const cx=C.map(([l,w])=>{const r={l,w,x0:x};x+=w;return r});
+  const rowsData=tasks.map((t,i)=>{const c=plClient(t.clientId);let proj;if(c){const e=plProjEn(c);proj=plWrap(e.nm,20);if(e.pj)proj.push(...plWrap(e.pj,22))}else proj=plWrap(t.project||"-",20);
+    const items=plWrap(plItemsEn(t),32);const ws=(t.workers||[]).map(id=>plPerson(id)).map(w=>w.nameEn||w.name);
+    const n=Math.max(proj.length+(c&&c.fileNo?1:0),items.length,ws.length||1,1);return{t,i,c,proj,items,ws,h:Math.max(26,10+n*11)}});
+  const pages=[];let cur=[],hh=0;const LIM=520,LIM_LAST=300;rowsData.forEach(r=>{if(hh+r.h>LIM&&cur.length){pages.push(cur);cur=[];hh=0}cur.push(r);hh+=r.h});
+  const mv=[];while(cur.length>1&&cur.reduce((a,r)=>a+r.h,0)>LIM_LAST)mv.unshift(cur.pop());pages.push(cur);if(mv.length)pages.push(mv);
+  return pages.map((rows,pi)=>{
+    let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#fff"/><rect x="0" y="0" width="595" height="6" fill="${QC.teal}"/><rect x="0" y="6" width="595" height="2" fill="${QC.bronze}"/>`;
+    if(logo)s+=`<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${X1}" y="18" width="46" height="46" preserveAspectRatio="xMidYMid meet"/>`;
+    s+=T(X1+(logo?54:0),40,co.nameEn,{size:13,weight:700})+T(X1+(logo?54:0),54,"ALUMINIUM & GLASS WORKS",{size:7.5,fill:QC.muted})+T(X2,40,co.nameAr,{size:11,anchor:"end",weight:700,fill:QC.muted});
+    s+=L(X1,72,X2,72,{stroke:QC.line,sw:.8});
+    s+=T(X1,100,"DAILY PRODUCTION PLAN",{size:19,weight:700,fill:QC.teal});
+    let y=112;s+=`<rect x="${X1}" y="${y}" width="${W}" height="40" rx="6" fill="${QC.soft}"/>`;
+    const info=[["Date",d],["Day",PL_DAYS_EN[dd.getDay()]],["Supervisor",p.supervisor.nameEn||p.supervisor.name],["Jobs",String(tasks.length)+(pages.length>1?`   (page ${pi+1}/${pages.length})`:"")]];
+    const iw=W/4;info.forEach((r,i)=>{const xl=X1+10+i*iw;s+=T(xl,y+16,r[0],{size:8,fill:QC.muted})+T(xl,y+31,r[1],{size:10.5,weight:700});if(i)s+=L(X1+i*iw,y+8,X1+i*iw,y+32,{stroke:QC.line,sw:.6})});
+    y+=50;
+    s+=`<rect x="${X1}" y="${y}" width="${W}" height="24" fill="${QC.teal}"/>`;cx.forEach(k=>{s+=T(k.x0+k.w/2,y+16,k.l,{size:9,anchor:"middle",weight:700,fill:"#fff"})});y+=24;const y0=y;
+    rows.forEach(({t,i,c,proj,items,ws,h},j)=>{s+=`<rect x="${X1}" y="${y}" width="${W}" height="${h}" fill="${j%2?"#fff":QC.soft}"/>`;
+      const top=y+14;
+      s+=T(cx[0].x0+cx[0].w/2,top,String(i+1),{size:9,anchor:"middle",weight:700});
+      proj.forEach((l,k)=>s+=T(cx[1].x0+5,top+k*11,l,{size:k?7.8:8.6,weight:k?400:700,fill:k?QC.muted:"#111"}));if(c&&c.fileNo)s+=T(cx[1].x0+5,top+proj.length*11,c.fileNo,{size:7.3,fill:QC.muted});
+      s+=T(cx[2].x0+5,top,PL_STAGE_EN[t.stage]||"Other",{size:8.6,weight:700});
+      items.forEach((l,k)=>s+=T(cx[3].x0+5,top+k*11,l,{size:8.3}));
+      s+=T(cx[4].x0+cx[4].w/2,top+1,t.qty===""||t.qty==null?"-":String(t.qty),{size:11,anchor:"middle",weight:700,fill:QC.teal});
+      (ws.length?ws:["-"]).forEach((l,k)=>s+=T(cx[5].x0+5,top+k*11,l,{size:8}));
+      s+=`<rect x="${sx(cx[6].x0+cx[6].w/2-6)}" y="${sx(y+h/2-6)}" width="12" height="12" rx="2" fill="#fff" stroke="#333" stroke-width=".8"/>`;
+      const nt=plNoteEn(t);if(nt)plWrap(nt,15).slice(0,3).forEach((l,k)=>s+=T(cx[7].x0+4,top+k*10,l,{size:6.8,fill:QC.muted}));
+      s+=L(X1,y+h,X2,y+h,{stroke:QC.line,sw:.4});y+=h});
+    cx.slice(1).forEach(k=>s+=L(k.x0,y0-24,k.x0,y,{stroke:QC.line,sw:.4}));
+    if(!rows.length){s+=T(297,y+20,"No jobs",{size:10,anchor:"middle",fill:QC.muted});y+=30}
+    if(pi===pages.length-1){
+      y+=22;s+=T(X1,y,"Attendance",{size:10,weight:700,fill:QC.bronze})+T(X2,y,"Tick if present",{size:7.5,anchor:"end",fill:QC.muted});y+=8;
+      const ws=p.workers.filter(w=>w.active!==false);const cw=W/Math.max(1,Math.min(ws.length,5));
+      ws.slice(0,10).forEach((w,k)=>{const col=k%5,row=Math.floor(k/5);const xl=X1+col*cw;const yy=y+row*30;
+        s+=`<rect x="${sx(xl+4)}" y="${sx(yy+4)}" width="${sx(cw-8)}" height="24" rx="4" fill="#fff" stroke="${QC.line}" stroke-width=".7"/>`+`<rect x="${sx(xl+11)}" y="${sx(yy+10)}" width="11" height="11" rx="2" fill="#fff" stroke="#333" stroke-width=".7"/>`+T(xl+30,yy+20,w.nameEn||w.name,{size:9,weight:700})});
+      y+=8+Math.ceil(Math.min(ws.length,10)/5)*30+16;
+      s+=T(X1,y,"Warnings today",{size:10,weight:700,fill:QC.bronze})+TB(X2,y,"আজকের সতর্কতা",8,"end",QC.bronze);y+=6;
+      const WC=[["Worker",150],["Reason",265],["Supervisor sign",120]];
+      let wx=X1;s+=`<rect x="${X1}" y="${y}" width="${W}" height="16" fill="${QC.soft}"/>`;WC.forEach(([l,w])=>{s+=T(wx+6,y+11,l,{size:8,weight:700});wx+=w});y+=16;const wy0=y;
+      for(let k=0;k<3;k++){s+=L(X1,y+21,X2,y+21,{stroke:QC.line,sw:.6});y+=21}
+      wx=X1;WC.slice(0,-1).forEach(([,w])=>{wx+=w;s+=L(wx,wy0,wx,y,{stroke:QC.line,sw:.4})});
+      y+=20;if(y<690){s+=T(X1,y,"Supervisor notes",{size:10,weight:700,fill:QC.bronze});y+=6;while(y+22<=712){y+=22;s+=L(X1,y,X2,y,{stroke:QC.line,sw:.5,dash:"2 2"})}}
+      y=Math.max(y+22,730);s+=T(X1,y,"Supervisor sign: ................................",{size:8.5})+T(X2,y,"Management: ................................",{size:8.5,anchor:"end"});
+    }
+    let fy=764;s+=L(X1,fy-11,X2,fy-11,{stroke:QC.line,sw:.5});
+    PL_RULES.en.forEach(l=>{s+=T(297,fy,l,{size:6.8,anchor:"middle",fill:"#222",weight:600});fy+=9.5});
+    PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10});
+    PL_RULES.ar.forEach(l=>{s+=T(297,fy,l,{size:6.4,anchor:"middle",fill:"#333"});fy+=9});
+    s+=T(297,834,(co.nameEn||"AL QIMMA TOWER FACTORY")+" - Riyadh",{size:6.8,anchor:"middle",fill:QC.muted});
+    return s+"</svg>"})}
+function plSheetSVGsAr(d,logo){const p=S.plan;const co=CO();const X1=30,X2=565,W=X2-X1;const dd=plD(d);
   const tasks=p.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
   const C=[["#","",18],["المشروع","Project",100],["المرحلة","Stage",58],["البنود المطلوبة","Items",146],["العدد","Qty",32],["العمال","Workers",82],["تم","Done",30],["ملاحظات","Remarks",69]];
   let x=X2;const cx=C.map(([l,e,w])=>{const r={l,e,w,x0:x-w};x-=w;return r});
@@ -859,11 +931,11 @@ function plSheetSVGs(d,logo){const p=S.plan;const co=CO();const X1=30,X2=565,W=X
     PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10});
     s+=T(297,834,"مصنع برج القمة للأعمال المعدنية - الرياض",{size:6.8,anchor:"middle",fill:QC.muted});
     return s+"</svg>"})}
-async function plPdfBlob(dates){const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});let first=true;
-  for(const d of dates)for(const svg of plSheetSVGs(d,logo)){if(!first)pdf.addPage("a4","portrait");first=false;pdf.addImage(await svgToJpeg(svg,3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
-async function plPdf(dates,mode){if(S.pdfBusy)return;S.pdfBusy=true;render();let file=null;
-  const name=(dates.length>1?`خطة-الإنتاج-أسبوع-${dates[0]}`:`خطة-الإنتاج-${dates[0]}`)+".pdf";
-  try{const b=await plPdfBlob(dates);file=new File([b],name,{type:"application/pdf"})}catch(e){toast("تعذّر إنشاء ملف PDF")}
+async function plPdfBlob(dates,lang){const fn=lang==="ar"?plSheetSVGsAr:plSheetSVGs;const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});let first=true;
+  for(const d of dates)for(const svg of fn(d,logo)){if(!first)pdf.addPage("a4","portrait");first=false;pdf.addImage(await svgToJpeg(svg,3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
+async function plPdf(dates,mode){if(S.pdfBusy)return;const lang=plLang();S.pdfBusy=true;render();let file=null;
+  const name=(lang==="ar"?(dates.length>1?`خطة-الإنتاج-أسبوع-${dates[0]}`:`خطة-الإنتاج-${dates[0]}`):(dates.length>1?`Production-Plan-week-${dates[0]}`:`Production-Plan-${dates[0]}`))+".pdf";
+  try{if(lang==="en"){try{await plTranslate(dates)}catch(e){toast("تعذّرت الترجمة التلقائية، طُبعت النصوص كما هي",{kind:"warn"})}}const b=await plPdfBlob(dates,lang);file=new File([b],name,{type:"application/pdf"})}catch(e){toast("تعذّر إنشاء ملف PDF")}
   S.pdfBusy=false;render();if(!file)return;
   if(mode==="share"){const d=dates[0];const tasks=S.plan.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
     const text=`خطة الإنتاج - ${PL_DAYS_AR[plD(d).getDay()]} ${d}\n`+tasks.map((t,i)=>`${i+1}) ${plProj(t)} · ${plStage(t.stage)[1]}${t.qty!==""&&t.qty!=null?" · العدد "+t.qty:""}\n   ${String(t.items||"").replace(/\n/g," / ")}${(t.workers||[]).length?"\n   العمال: "+t.workers.map(id=>plPerson(id).name).join("، "):""}`).join("\n")+`\n\nالمطلوب: تنفيذ الخطة وتعبئة الورقة (تم / ملاحظات / الحضور / الإنذارات) وإرسالها آخر اليوم.`;
