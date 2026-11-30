@@ -290,6 +290,29 @@ button.armed-ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.9rem}
 .kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600}
 @media (prefers-reduced-motion:no-preference){.card,.stat{transition:border-color .15s}}
+.pl-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.pl-week{display:flex;gap:6px;align-items:stretch;overflow-x:auto;padding:2px 0}
+.pl-day{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:78px;padding:7px 8px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}
+.pl-day.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.pl-day.on .muted{color:inherit}.pl-day.today:not(.on){border-color:var(--accent);border-width:2px}
+.pl-dc{font-size:.75rem}
+.pl-tasks{display:grid;gap:10px}
+.pl-task{display:flex;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pl-tn{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:28px}.pl-tn b{font-size:1.1rem}.pl-tn button{padding:0 6px;font-size:.6rem;line-height:1.6}
+.pl-tb{flex:1;display:grid;gap:8px;min-width:0}
+.pl-r1{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.pl-r1 .fld{flex:1 1 130px}.pl-r1 .pl-proj{flex:3 1 240px}.pl-r1 .pl-q{flex:0 1 90px}.pl-r1 .pl-note{flex:3 1 220px}
+.pl-r2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pl-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.pl-task.pl-st-done{background:var(--ok-soft)}.pl-task.pl-st-late{background:var(--warn-soft)}.pl-task.pl-st-part{border-color:var(--accent)}
+.pl-ord{display:flex;gap:2px;margin-top:4px}.pl-ord button{padding:0 5px;font-size:.6rem;line-height:1.5}
+.pl-ws{display:flex;flex-wrap:wrap;gap:4px}
+.pl-w{padding:3px 9px;border-radius:999px;font-size:.78rem;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+.pl-w.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.pl-st-done td{background:var(--ok-soft)}.pl-st-late td{background:var(--warn-soft)}
+.pl-sel.ok{color:var(--ok);font-weight:700}.pl-sel.mid{color:var(--accent);font-weight:700}.pl-sel.low{color:var(--warn);font-weight:700}
+.pl-add{margin-top:6px;padding:12px;border:1px dashed var(--line);border-radius:12px;display:grid;gap:8px}
+.pl-add-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.pl-gr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pl-sum{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 </style>
 
 <div id="app"></div>
@@ -410,7 +433,7 @@ function topbar(){
     <div class="brand">${CO().logo?`<img class="logo" src="${blob(CO().logo)}" alt="">`:`<div class="mark" aria-hidden="true"></div>`}<h1>${esc(CO().nameAr)}<small>سجل ملفات العملاء والمشاريع</small></h1></div>
     ${c||S.settings||S.qid?`<button data-act="back">${S.settings&&c?"→ رجوع للملف":S.settings&&S.qid?"→ رجوع للعرض":S.qid&&!S.settings?"→ عروض الأسعار":"→ كل الملفات"}</button>`:""}
     ${db&&!S.settings?`<button data-act="open-settings">الإعدادات</button>`:""}
-    ${S.canWrite&&db&&!c&&!S.settings&&!S.qid?(S.section==="quotes"?`<button class="primary" data-act="q-new">+ عرض سعر جديد</button>`:`<button class="primary" data-act="new">+ عميل جديد</button>`):""}
+    ${S.canWrite&&db&&!c&&!S.settings&&!S.qid?(S.section==="quotes"?`<button class="primary" data-act="q-new">+ عرض سعر جديد</button>`:S.section==="plan"?"":`<button class="primary" data-act="new">+ عميل جديد</button>`):""}
   </div></header>`;
 }
 
@@ -616,13 +639,247 @@ function tabBuy(c,k){
   </aside></div>`+costCompare(c);
 }
 
+/* ================= factory production plan (خطة الإنتاج) for the supervisor ================= */
+const PL_STAGES=[["cut","قص","Cutting"],["asm","تجميع","Assembly"],["glz","تركيب زجاج","Glazing"],["acc","تجهيز إكسسوارات","Accessories"],["pack","تغليف وتحميل","Packing & Loading"],["other","أخرى","Other"]];
+const PL_ST={plan:["مخطط",""],done:["تم","ok"],part:["جزئي","mid"],late:["متأخر","low"]};
+const PL_REASONS=["تقاعس عن العمل","كثرة الكلام وترك العمل","التأخر عن الدوام","استخدام الجوال أثناء العمل","سوء جودة العمل","تأخر عن تسليم الإنتاج","أخرى"];
+const PL_LATE="تأخر عن تسليم الإنتاج";
+const PL_DAYS_AR=["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"],PL_DAYS_EN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const PL_RULES={
+  ar:["على جميع العمال الالتزام بتعليمات المشرف. التقاعس أو كثرة الكلام أثناء العمل يؤدي إلى إنذار، وتكرار الإنذار يؤدي إلى الخصم من قبل الإدارة.","التأخر عن تسليم الإنتاج المطلوب في موعده يؤدي إلى الخصم من المشرف."],
+  en:["All workers must follow the supervisor's instructions. Idling or excessive talking during work leads to a warning.","Repeated warnings lead to a salary deduction by the management. Late delivery of the planned production leads to a deduction from the supervisor."],
+  bn:["সকল কর্মীকে সুপারভাইজারের নির্দেশনা মেনে চলতে হবে। কাজের সময় অলসতা বা অতিরিক্ত কথা বললে সতর্কতা দেওয়া হবে।","বারবার সতর্কতা পেলে ব্যবস্থাপনা বেতন থেকে কেটে নেবে। নির্ধারিত সময়ে উৎপাদন সরবরাহে দেরি হলে সুপারভাইজারের বেতন থেকে কাটা হবে।"]};
+const PL_DEF_WORKERS=[["دراب","Darab"],["سيراج","Siraj"],["كامرول","Kamrul"],["نزرول","Nazrul"],["أبو الكلام","Abul Kalam"]];
+function planNorm(d){const p=d?JSON.parse(JSON.stringify(d)):{};
+  p.supervisor={name:"شاهين",nameEn:"Shaheen",phone:"",...(p.supervisor||{})};
+  if(!Array.isArray(p.workers))p.workers=PL_DEF_WORKERS.map(([name,nameEn],i)=>({id:"w"+(i+1),name,nameEn,active:true}));
+  p.tasks=Array.isArray(p.tasks)?p.tasks:[];p.warnings=Array.isArray(p.warnings)?p.warnings:[];return p}
+S.plan=planNorm(null);S.plDate=null;S.plNew={};S.plW={};S.plEd={};
+const plV=(t,f)=>{const k=t.id+"|"+f;return k in S.plEd?S.plEd[k]:t[f]};
+let plQ=Promise.resolve();
+function plSave(mut,msg){if(!db||!S.canWrite){toast("لا تملك صلاحية التعديل");return}
+  const p=clone(S.plan);mut(p);p.updatedAt=new Date().toISOString();S.plan=p;render();
+  plQ=plQ.then(()=>db.doc("settings/plan").set(p)).then(()=>{S.everWrote=true;if(msg)toast(msg,{kind:"ok"})}).catch(e=>handleWriteErr(e));return plQ}
+const plD=s=>new Date(String(s).slice(0,10)+"T12:00:00");
+const plIso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const plAdd=(s,n)=>{const d=plD(s);d.setDate(d.getDate()+n);return plIso(d)};
+function plWeek(s){const d=plD(s);const back=(d.getDay()+1)%7;const st=plAdd(s,-back);return [0,1,2,3,4,5].map(i=>plAdd(st,i))} /* Sat..Thu */
+const plNextWork=s=>{let n=plAdd(s,1);if(plD(n).getDay()===5)n=plAdd(n,1);return n};
+const plPerson=id=>id==="sup"?{id:"sup",name:S.plan.supervisor.name,nameEn:S.plan.supervisor.nameEn,sup:true}:(S.plan.workers.find(w=>w.id===id)||{id,name:"؟",nameEn:""});
+const plWName=w=>w?[w.name,w.nameEn].filter(Boolean).join(" · "):"";
+const plStage=k=>PL_STAGES.find(s=>s[0]===k)||PL_STAGES[PL_STAGES.length-1];
+const plClient=id=>S.clients.find(c=>c._id===id);
+const plProj=t=>{const c=plClient(t.clientId);return c?clientTitle(c):(t.project||"—")};
+/* warnings: counter resets each month; 1 verbal, 2 written, 3 half-day deduction, 4+ full-day deduction (needs management approval) */
+function plLevels(p){const lv={};const byKey={};
+  [...p.warnings].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.at||"").localeCompare(String(b.at||""))).forEach(w=>{
+    if(w.reason===PL_LATE){lv[w.id]={n:0,l:"خصم تأخير تسليم",ded:true};return}
+    const k=w.personId+"|"+String(w.date).slice(0,7);const n=byKey[k]=(byKey[k]||0)+1;
+    lv[w.id]={n,l:n===1?"تنبيه شفهي":n===2?"إنذار كتابي":n===3?"خصم نصف يوم":"خصم يوم",ded:n>=3}});return lv}
+/* windows of a project grouped by type, used to fill a task quickly */
+function plGroups(c){const g={};(c.alu||[]).forEach(r=>{const rc=recipeById(r.recipe);const k=(rc&&rc.name)||r.type||"بنود";(g[k]=g[k]||{name:k,refs:[],qty:0});g[k].refs.push(r.ref);g[k].qty+=N(r.qty)||1});
+  const add=(k,ref,q)=>{(g[k]=g[k]||{name:k,refs:[],qty:0});g[k].refs.push(ref);g[k].qty+=N(q)||1};
+  if(!Object.keys(g).length)((c.shop&&c.shop.items)||[]).forEach(r=>add((KINDS[r.kind]||[r.kind])[0],r.ref,r.qty));
+  if(!Object.keys(g).length){const q=S.quotes.find(x=>x.clientId===c._id);((q&&q.items)||[]).filter(it=>it.type!=="other").forEach(it=>add(qTypeName(it.type)+(it.sys==="royal"?" رويال":it.sys==="saraya"?" سرايا":""),it.ref,it.qty))}
+  return Object.values(g)}
+const plRefs=refs=>{const a=refs.filter(Boolean);return a.length>8?a.slice(0,8).join(", ")+"…":a.join(", ")};
+
+function planView(){
+  const p=S.plan;const d=S.plDate||(S.plDate=plD(today()).getDay()===5?plNextWork(today()):today());const wk=plWeek(d);const W_=S.canWrite;
+  const tasks=p.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
+  const projs=S.clients.filter(c=>!["ملغي","مكتمل","عرض سعر"].includes(c.status)).sort((a,b)=>String(a.fileNo||"").localeCompare(String(b.fileNo||"")));
+  const projOpts=(sel)=>`<option value="">اختر المشروع…</option>${projs.map(c=>`<option value="${esc(c._id)}" ${c._id===sel?"selected":""}>${esc((c.fileNo?c.fileNo+" · ":"")+clientTitle(c))}</option>`).join("")}${sel&&!projs.some(c=>c._id===sel)&&plClient(sel)?`<option value="${esc(sel)}" selected>${esc(clientTitle(plClient(sel)))}</option>`:""}`;
+  const stOpts=sel=>PL_STAGES.map(([k,a])=>`<option value="${k}" ${k===sel?"selected":""}>${a}</option>`).join("");
+  const active=p.workers.filter(w=>w.active!==false);
+  const wChips=(ids,act,tid)=>`<span class="pl-ws">${active.map(w=>`<button class="pl-w ${(ids||[]).includes(w.id)?"on":""}" data-act="${act}" data-w="${esc(w.id)}" ${tid?`data-id="${esc(tid)}"`:""} ${W_?"":"disabled"}>${esc(w.name)}</button>`).join("")}</span>`;
+  const strip=`<div class="pl-week"><button class="ghost" data-act="pl-wk" data-n="-7" aria-label="الأسبوع السابق">→</button>${wk.map(x=>{const ts=p.tasks.filter(t=>t.date===x);const dn=ts.filter(t=>t.status==="done").length;const lt=ts.filter(t=>t.status==="late").length;const dd=plD(x);
+      return `<button class="pl-day ${x===d?"on":""} ${x===today()?"today":""}" data-act="pl-day" data-d="${x}"><b>${PL_DAYS_AR[dd.getDay()]}</b><span class="num small">${x.slice(5).replace("-","/")}</span><span class="pl-dc">${ts.length?`<span class="num">${dn}/${ts.length}</span>${lt?` <i class="neg">●</i>`:""}`:`<span class="muted">—</span>`}</span></button>`}).join("")}<button class="ghost" data-act="pl-wk" data-n="7" aria-label="الأسبوع التالي">←</button>${d!==today()?`<button class="ghost small" data-act="pl-day" data-d="${today()}">اليوم</button>`:""}</div>`;
+  const dis=W_?"":"disabled";
+  const rows=tasks.map((t,i)=>{const st=PL_ST[t.status||"plan"];const c=plClient(t.clientId);const tid=esc(t.id);
+    return `<div class="pl-task pl-st-${t.status||"plan"}">
+      <div class="pl-tn"><b class="num">${i+1}</b>${W_?`<button class="ghost" data-act="pl-up" data-id="${tid}" ${i?"":"disabled"} aria-label="أعلى">▲</button><button class="ghost" data-act="pl-dn" data-id="${tid}" ${i<tasks.length-1?"":"disabled"} aria-label="أسفل">▼</button>`:""}</div>
+      <div class="pl-tb">
+        <div class="pl-r1"><label class="fld pl-proj">المشروع<select data-pl="${tid}|clientId" ${dis}>${projOpts(t.clientId)}</select></label>
+          <label class="fld">المرحلة<select data-pl="${tid}|stage" ${dis}>${stOpts(t.stage)}</select></label>
+          <label class="fld pl-q">العدد<input type="number" data-pl="${tid}|qty" value="${esc(plV(t,"qty")??"")}" ${dis}></label>
+          <label class="fld">الحالة<select data-pl="${tid}|status" class="pl-sel ${st[1]}" ${dis}>${Object.entries(PL_ST).map(([k,[l]])=>`<option value="${k}" ${k===(t.status||"plan")?"selected":""}>${l}</option>`).join("")}</select></label>
+          ${t.status==="part"?`<label class="fld pl-q">المنجز<input type="number" data-pl="${tid}|doneQty" value="${esc(plV(t,"doneQty")??"")}" ${dis}></label>`:""}</div>
+        <label class="fld">البنود المطلوبة<textarea data-pl="${tid}|items" rows="2" ${dis}>${esc(plV(t,"items")||"")}</textarea></label>
+        <div class="pl-r2"><span class="small muted">العمال:</span>${wChips(t.workers,"pl-tw",t.id)}</div>
+        <div class="pl-r1"><label class="fld pl-note">ملاحظة / سبب التأخير<input data-pl="${tid}|note" value="${esc(plV(t,"note")||"")}" ${dis}></label>
+          <label class="fld">نقل ليوم<input type="date" data-pl="${tid}|date" value="${esc(t.date)}" ${dis}></label>
+          ${W_?`<span class="pl-acts">${t.status==="late"?(t.supWarn?`<span class="chip low">سُجّل خصم تأخير على المشرف</span>`:`<button class="ghost" data-act="pl-supded" data-id="${tid}">خصم تأخير على المشرف</button>`):""}<button class="ghost" data-act="pl-dup" data-id="${tid}">نسخ</button>${S.confirm==="pl:"+t.id?`<button class="danger ghost armed" data-act="pl-del" data-id="${tid}">تأكيد الحذف</button>`:`<button class="danger ghost" data-act="pl-del" data-id="${tid}">حذف</button>`}</span>`:""}</div>
+      </div></div>`}).join("");
+  const nw=S.plNew;const nc=nw.clientId&&plClient(nw.clientId);const groups=nc?plGroups(nc):[];
+  const add=W_?`<div class="pl-add"><h4 style="margin:0">+ إضافة مهمة ليوم ${PL_DAYS_AR[plD(d).getDay()]} <span class="num">${d}</span></h4>
+    <div class="pl-add-g"><label class="fld">المشروع<select data-pln="clientId">${projOpts(nw.clientId)}</select></label>
+      <label class="fld">المرحلة<select data-pln="stage">${stOpts(nw.stage||"cut")}</select></label>
+      <label class="fld" style="grid-column:span 2">البنود المطلوبة<textarea data-pln="items" rows="2" placeholder="مثال: شبابيك سحاب سرايا W1–W12 · قص الحلق والدرف">${esc(nw.items||"")}</textarea></label>
+      <label class="fld">العدد<input type="number" data-pln="qty" value="${esc(nw.qty??"")}"></label></div>
+    ${nc?(groups.length?`<div class="pl-gr"><span class="small muted">بنود المشروع (اضغط للإضافة):</span>${groups.map((g,i)=>`<button class="ghost small" data-act="pl-grp" data-i="${i}">${esc(g.name)} <b class="num">× ${g.qty}</b></button>`).join("")}</div>`:`<div class="small muted">لا توجد مقاسات نهائية في ملف هذا المشروع. اكتب البنود يدوياً.</div>`):""}
+    <div class="pl-gr"><span class="small muted">العمال:</span>${wChips(nw.workers,"pl-nw")}</div>
+    <div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="pl-add">إضافة المهمة</button></div></div>`:"";
+  const undone=tasks.filter(t=>t.status!=="done").length;
+  const head=`<div class="card"><div class="pl-head"><div><h3 style="margin:0">خطة الإنتاج اليومية</h3><div class="small muted">المشرف: <b>${esc(plWName(p.supervisor))}</b> · ${PL_DAYS_AR[plD(d).getDay()]} <span class="num">${d}</span> · <span class="num">${tasks.length}</span> مهمة</div></div>
+    <div class="toolbar"><button class="primary" data-act="pl-pdf" ${S.pdfBusy||!tasks.length?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة ورقة اليوم PDF"}</button><button data-act="pl-share" ${S.pdfBusy||!tasks.length?"disabled":""}>إرسال لشاهين واتساب</button><button class="ghost" data-act="pl-wpdf" ${S.pdfBusy?"disabled":""}>طباعة الأسبوع</button>${W_&&undone?`<button class="ghost" data-act="pl-carry">ترحيل غير المنجز لليوم التالي</button>`:""}</div></div>
+    ${strip}
+    <div class="pl-tasks">${rows||`<p class="muted" style="margin:6px 0">لا توجد مهام لهذا اليوم. أضف مهمة من الأسفل.</p>`}</div>
+    <p class="small muted" style="margin:0">بعد ما يرجّع شاهين الورقة: غيّر حالة كل مهمة (تم / جزئي مع العدد المنجز / متأخر مع السبب). تقدر تنقل أي مهمة ليوم ثاني من خانة «اليوم».</p>
+    ${add}</div>`;
+  return sectionNav()+head+plWarnCard(d)+plTeamCard();
+}
+function plWarnCard(d){const p=S.plan;const mo=d.slice(0,7);const lv=plLevels(p);const W_=S.canWrite;const fw=S.plW;
+  const list=p.warnings.filter(w=>String(w.date).slice(0,7)===mo).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const people=[...p.workers.filter(w=>w.active!==false),{id:"sup",name:p.supervisor.name,nameEn:p.supervisor.nameEn}];
+  const sumRows=people.map(pp=>{const ws=list.filter(w=>w.personId===pp.id);return{pp,n:ws.filter(w=>w.reason!==PL_LATE).length,ded:ws.filter(w=>lv[w.id]&&lv[w.id].ded&&w.ded==="ok").length,pend:ws.filter(w=>lv[w.id]&&lv[w.id].ded&&w.ded!=="ok"&&w.ded!=="no").length}}).filter(r=>r.n||r.ded||r.pend);
+  return `<div class="card"><h3 style="margin:0">الإنذارات والخصومات <span class="chip num">${mo}</span></h3>
+    <div class="small muted">السلّم: الأول تنبيه شفهي · الثاني إنذار كتابي · الثالث خصم نصف يوم · الرابع وما بعده خصم يوم. العدّاد يتصفّر بداية كل شهر. الخصم ما يُعتمد إلا من الإدارة.</div>
+    ${sumRows.length?`<div class="pl-sum">${sumRows.map(r=>`<span class="chip ${r.pend?"low":r.ded?"mid":""}">${esc(r.pp.name)}: <span class="num">${r.n}</span> إنذار${r.ded?` · <span class="num">${r.ded}</span> خصم معتمد`:""}${r.pend?` · <span class="num">${r.pend}</span> بانتظار الاعتماد`:""}</span>`).join("")}</div>`:""}
+    <div class="tablebox"><table><thead><tr><th>التاريخ</th><th>الشخص</th><th>السبب</th><th>الدرجة</th><th>الخصم</th><th>ملاحظة</th><th></th></tr></thead><tbody>
+    ${list.map(w=>{const l=lv[w.id]||{};const pp=plPerson(w.personId);return `<tr><td class="num">${esc(w.date)}</td><td><b>${esc(pp.name)}</b>${pp.sup?` <span class="small muted">(المشرف)</span>`:""}</td><td>${esc(w.reason)}</td><td>${l.n?`<span class="num">${l.n}</span> · `:""}${esc(l.l||"")}</td>
+      <td>${l.ded?(w.ded==="ok"?`<span class="chip ok">معتمد</span>`:w.ded==="no"?`<span class="chip">ملغي</span>`:`<span class="chip low">بانتظار الإدارة</span>`)+(W_?` ${w.ded!=="ok"?`<button class="ghost small" data-act="pl-ded" data-id="${esc(w.id)}" data-v="ok">اعتماد</button>`:""}${w.ded!=="no"?`<button class="ghost small" data-act="pl-ded" data-id="${esc(w.id)}" data-v="no">إلغاء</button>`:""}`:""):`<span class="muted small">—</span>`}</td>
+      <td class="small">${esc(w.note||"")}</td><td>${W_?(S.confirm==="plw:"+w.id?`<button class="danger ghost armed" data-act="pl-wdel" data-id="${esc(w.id)}">تأكيد</button>`:`<button class="danger ghost" data-act="pl-wdel" data-id="${esc(w.id)}">حذف</button>`):""}</td></tr>`}).join("")||`<tr><td colspan="7" class="muted">لا توجد إنذارات هذا الشهر.</td></tr>`}
+    </tbody></table></div>
+    ${W_?`<div class="addrow"><label class="fld">الشخص<select data-plw="personId"><option value="">اختر…</option>${people.map(pp=>`<option value="${esc(pp.id)}" ${fw.personId===pp.id?"selected":""}>${esc(pp.name)}${pp.id==="sup"?" (المشرف)":""}</option>`).join("")}</select></label>
+      <label class="fld">التاريخ<input type="date" data-plw="date" value="${esc(fw.date||d)}"></label>
+      <label class="fld">السبب<select data-plw="reason">${PL_REASONS.map(r=>`<option ${r===(fw.reason||PL_REASONS[0])?"selected":""}>${r}</option>`).join("")}</select></label>
+      <label class="fld">ملاحظة<input data-plw="note" value="${esc(fw.note||"")}" placeholder="اختياري"></label>
+      <button class="primary" data-act="pl-warn">تسجيل الإنذار</button></div>`:""}</div>`}
+function plTeamCard(){const p=S.plan;const W_=S.canWrite;
+  return `<details class="card" ${S.plTeam?"open":""} data-plteam="1"><summary><b>العمال والمشرف</b> <span class="small muted">${p.workers.filter(w=>w.active!==false).length} عامل · المشرف ${esc(p.supervisor.name)}</span></summary>
+    <div class="addrow"><label class="fld">اسم المشرف<input data-plsup="name" value="${esc(p.supervisor.name)}" ${W_?"":"disabled"}></label><label class="fld">بالإنجليزي<input data-plsup="nameEn" value="${esc(p.supervisor.nameEn||"")}" dir="ltr" ${W_?"":"disabled"}></label><label class="fld">جوال المشرف (واتساب)<input data-plsup="phone" value="${esc(p.supervisor.phone||"")}" dir="ltr" inputmode="tel" placeholder="05xxxxxxxx" ${W_?"":"disabled"}></label></div>
+    <div class="tablebox"><table><thead><tr><th>الاسم</th><th>بالإنجليزي</th><th>على رأس العمل</th><th></th></tr></thead><tbody>
+    ${p.workers.map(w=>`<tr><td><input data-plwk="${esc(w.id)}|name" value="${esc(w.name)}" ${W_?"":"disabled"}></td><td><input data-plwk="${esc(w.id)}|nameEn" value="${esc(w.nameEn||"")}" dir="ltr" ${W_?"":"disabled"}></td><td><input type="checkbox" data-plwk="${esc(w.id)}|active" ${w.active!==false?"checked":""} ${W_?"":"disabled"}></td><td>${W_?(S.confirm==="plk:"+w.id?`<button class="danger ghost armed" data-act="pl-kdel" data-id="${esc(w.id)}">تأكيد</button>`:`<button class="danger ghost" data-act="pl-kdel" data-id="${esc(w.id)}">حذف</button>`):""}</td></tr>`).join("")}
+    </tbody></table></div>${W_?`<div class="toolbar" style="justify-content:flex-start"><button data-act="pl-kadd">+ إضافة عامل</button></div>`:""}</details>`}
+
+async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
+  if(a==="pl-day"){S.plDate=el.dataset.d;S.confirm=null;render();return}
+  if(a==="pl-wk"){S.plDate=plAdd(S.plDate||today(),N(el.dataset.n));render();return}
+  if(a==="pl-nw"){const w=el.dataset.w;const l=S.plNew.workers||[];S.plNew.workers=l.includes(w)?l.filter(x=>x!==w):[...l,w];render();return}
+  if(a==="pl-grp"){const c=plClient(S.plNew.clientId);const g=c&&plGroups(c)[N(el.dataset.i)];if(!g)return;const line=`${g.name} (${plRefs(g.refs)})`;S.plNew.items=S.plNew.items?S.plNew.items+"\n"+line:line;S.plNew.qty=(N(S.plNew.qty)||0)+g.qty;render();return}
+  if(a==="pl-add"){const n=S.plNew;if(!n.clientId&&!String(n.items||"").trim()){toast("اختر المشروع أو اكتب البنود");return}
+    const d=S.plDate;const ord=Math.max(0,...p.tasks.filter(t=>t.date===d).map(t=>t.order||0))+1;
+    const t={id:uid(),date:d,clientId:n.clientId||"",stage:n.stage||"cut",items:toLat(String(n.items||"")).trim(),qty:n.qty===""||n.qty==null?"":N(n.qty),workers:n.workers||[],status:"plan",order:ord,at:new Date().toISOString()};
+    S.plNew={clientId:n.clientId,stage:n.stage,workers:n.workers};await plSave(q=>q.tasks.push(t),"أُضيفت المهمة");return}
+  if(a==="pl-tw"){const w=el.dataset.w;await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;const l=t.workers||[];t.workers=l.includes(w)?l.filter(x=>x!==w):[...l,w]});return}
+  if(a==="pl-up"||a==="pl-dn"){await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;const l=q.tasks.filter(x=>x.date===t.date).sort((x,y)=>(x.order||0)-(y.order||0));l.forEach((x,i)=>x.order=i+1);const i=l.indexOf(t),j=a==="pl-up"?i-1:i+1;if(j<0||j>=l.length)return;[l[i].order,l[j].order]=[l[j].order,l[i].order]});return}
+  if(a==="pl-dup"){await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;q.tasks.push({...clone(t),id:uid(),status:"plan",doneQty:"",supWarn:false,order:(t.order||0)+.5,at:new Date().toISOString()})},"نُسخت المهمة");return}
+  if(a==="pl-del"){if(S.confirm!=="pl:"+id){S.confirm="pl:"+id;render();return}S.confirm=null;await plSave(q=>{q.tasks=q.tasks.filter(x=>x.id!==id)},"حُذفت المهمة");return}
+  if(a==="pl-carry"){const d=S.plDate,nx=plNextWork(d);let n=0;await plSave(q=>{const ord=Math.max(0,...q.tasks.filter(t=>t.date===nx).map(t=>t.order||0));
+      q.tasks.filter(t=>t.date===d&&t.status!=="done"&&!t.carried).forEach(t=>{const rem=t.status==="part"&&N(t.qty)?Math.max(0,N(t.qty)-N(t.doneQty)):t.qty;
+        q.tasks.push({...clone(t),id:uid(),date:nx,qty:rem,status:"plan",doneQty:"",supWarn:false,carried:false,note:`مُرحّل من ${d}${t.note?" · "+t.note:""}`,order:ord+(++n),at:new Date().toISOString()});
+        t.carried=true;if(t.status==="plan")t.status="late"})});
+    if(n){S.plDate=nx;toast(`رُحّلت ${n} مهمة إلى ${PL_DAYS_AR[plD(nx).getDay()]} ${nx}`,{kind:"ok"});render()}else toast("لا توجد مهام غير منجزة لم تُرحّل");return}
+  if(a==="pl-supded"){const t=p.tasks.find(x=>x.id===id);if(!t)return;
+    await plSave(q=>{q.warnings.push({id:uid(),date:t.date,personId:"sup",reason:PL_LATE,note:`${plProj(t)} · ${plStage(t.stage)[1]}${t.items?" · "+String(t.items).split("\n")[0].slice(0,60):""}`,ded:"",at:new Date().toISOString()});const x=q.tasks.find(y=>y.id===id);if(x)x.supWarn=true},"سُجّل خصم التأخير على المشرف (بانتظار اعتماد الإدارة)");return}
+  if(a==="pl-warn"){const f=S.plW;if(!f.personId){toast("اختر الشخص");return}
+    await plSave(q=>q.warnings.push({id:uid(),date:f.date||S.plDate,personId:f.personId,reason:f.reason||PL_REASONS[0],note:toLat(String(f.note||"")).trim(),ded:"",at:new Date().toISOString()}));
+    const lv=plLevels(S.plan);const w=S.plan.warnings[S.plan.warnings.length-1];S.plW={};toast(`سُجّل: ${plPerson(w.personId).name} · ${(lv[w.id]||{}).l||""}`,{kind:(lv[w.id]||{}).ded?"warn":"ok"});render();return}
+  if(a==="pl-ded"){const v=el.dataset.v;await plSave(q=>{const w=q.warnings.find(x=>x.id===id);if(w)w.ded=v},v==="ok"?"اعتُمد الخصم":"أُلغي الخصم");return}
+  if(a==="pl-wdel"){if(S.confirm!=="plw:"+id){S.confirm="plw:"+id;render();return}S.confirm=null;await plSave(q=>{q.warnings=q.warnings.filter(x=>x.id!==id)},"حُذف الإنذار");return}
+  if(a==="pl-kadd"){S.plTeam=true;await plSave(q=>q.workers.push({id:uid(),name:"عامل جديد",nameEn:"",active:true}));return}
+  if(a==="pl-kdel"){if(S.confirm!=="plk:"+id){S.confirm="plk:"+id;render();return}S.confirm=null;await plSave(q=>{q.workers=q.workers.filter(x=>x.id!==id)},"حُذف العامل");return}
+  if(a==="pl-pdf"){plPdf([S.plDate],"save");return}
+  if(a==="pl-wpdf"){const ds=plWeek(S.plDate).filter(x=>p.tasks.some(t=>t.date===x));if(!ds.length){toast("لا توجد مهام في هذا الأسبوع");return}plPdf(ds,"save");return}
+  if(a==="pl-share"){plPdf([S.plDate],"share");return}
+}
+async function planChange(el){
+  if(el.dataset.pln!=null){const f=el.dataset.pln;S.plNew[f]=f==="qty"?toLat(el.value):el.value;if(f==="clientId")render();return}
+  if(el.dataset.plw!=null){S.plW[el.dataset.plw]=el.value;return}
+  if(el.dataset.plsup!=null){const f=el.dataset.plsup,v=toLat(el.value).trim();await plSave(q=>{q.supervisor[f]=v});return}
+  if(el.dataset.plwk!=null){const i=el.dataset.plwk.lastIndexOf("|");const id=el.dataset.plwk.slice(0,i),f=el.dataset.plwk.slice(i+1);const v=f==="active"?el.checked:toLat(el.value).trim();S.plTeam=true;await plSave(q=>{const w=q.workers.find(x=>x.id===id);if(w)w[f]=v});return}
+  if(el.dataset.pl!=null){const i=el.dataset.pl.lastIndexOf("|");const id=el.dataset.pl.slice(0,i),f=el.dataset.pl.slice(i+1);let v=el.value;delete S.plEd[el.dataset.pl];
+    if(f==="qty"||f==="doneQty")v=v===""?"":N(toLat(v));else if(f==="items"||f==="note")v=toLat(v);
+    if(f==="date"&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return;
+    await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;t[f]=v;if(f==="date")t.order=Math.max(0,...q.tasks.filter(x=>x.date===v&&x.id!==id).map(x=>x.order||0))+1});
+    if(f==="date")toast(`نُقلت المهمة إلى ${PL_DAYS_AR[plD(v).getDay()]} ${v}`,{kind:"ok"});return}
+}
+
+/* ---- printable daily sheet (A4 portrait) ---- */
+const BN_FONT="'Nirmala UI','Vrinda','Shonar Bangla','Noto Sans Bengali','Kohinoor Bangla',sans-serif";
+const TB=(x,y,s,size,anchor="middle",fill="#333")=>`<text x="${sx(x)}" y="${sx(y)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-family="${BN_FONT}">${esc(s)}</text>`;
+function plWrap(s,max){const out=[];String(s||"").split("\n").forEach(par=>{let line="";par.split(/\s+/).filter(Boolean).forEach(w=>{if((line+" "+w).trim().length>max&&line){out.push(line);line=w}else line=(line+" "+w).trim()});if(line)out.push(line)});return out.length?out:[""]}
+function plSheetSVGs(d,logo){const p=S.plan;const co=CO();const X1=30,X2=565,W=X2-X1;const dd=plD(d);
+  const tasks=p.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
+  const C=[["#","",18],["المشروع","Project",100],["المرحلة","Stage",58],["البنود المطلوبة","Items",146],["العدد","Qty",32],["العمال","Workers",82],["تم","Done",30],["ملاحظات","Remarks",69]];
+  let x=X2;const cx=C.map(([l,e,w])=>{const r={l,e,w,x0:x-w};x-=w;return r});
+  const rowsData=tasks.map((t,i)=>{const c=plClient(t.clientId);const proj=plWrap(c?(c.name||""):(t.project||"—"),20);if(c&&c.project)proj.push(...plWrap(c.project,22));
+    const items=plWrap(t.items||"",34);const ws=(t.workers||[]).map(id=>plPerson(id));
+    const st=plStage(t.stage);const n=Math.max(proj.length+(c&&c.fileNo?1:0),items.length,ws.length||1,2);return{t,i,c,proj,items,ws,st,h:Math.max(26,8+n*11)}});
+  const pages=[];let cur=[],hh=0;const LIM=520,LIM_LAST=300;rowsData.forEach(r=>{if(hh+r.h>LIM&&cur.length){pages.push(cur);cur=[];hh=0}cur.push(r);hh+=r.h});
+  const mv=[];while(cur.length>1&&cur.reduce((a,r)=>a+r.h,0)>LIM_LAST)mv.unshift(cur.pop());pages.push(cur);if(mv.length)pages.push(mv);
+  return pages.map((rows,pi)=>{
+    let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#fff"/><rect x="0" y="0" width="595" height="6" fill="${QC.teal}"/><rect x="0" y="6" width="595" height="2" fill="${QC.bronze}"/>`;
+    if(logo)s+=`<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${X2-46}" y="18" width="46" height="46" preserveAspectRatio="xMidYMid meet"/>`;
+    s+=T(X2-54,40,co.nameAr,{size:13.5,anchor:"end",weight:700})+T(X2-54,55,"لجميع أعمال الألمنيوم والزجاج والسيكوريت",{size:8,anchor:"end",fill:QC.muted})+T(X1,40,co.nameEn,{size:10.5,weight:700})+T(X1,53,"ALUMINIUM & GLASS WORKS",{size:7,fill:QC.muted});
+    s+=L(X1,72,X2,72,{stroke:QC.line,sw:.8});
+    s+=T(X2,98,"خطة الإنتاج اليومية",{size:18,anchor:"end",weight:700,fill:QC.teal})+T(X1,98,"DAILY PRODUCTION PLAN",{size:12,weight:700,fill:QC.teal});
+    let y=110;s+=`<rect x="${X1}" y="${y}" width="${W}" height="40" rx="6" fill="${QC.soft}"/>`;
+    const info=[["التاريخ","Date",d,""],["اليوم","Day",PL_DAYS_AR[dd.getDay()],PL_DAYS_EN[dd.getDay()]],["المشرف","Supervisor",p.supervisor.name,p.supervisor.nameEn||""],["عدد المهام","Tasks",String(tasks.length),pages.length>1?`Page ${pi+1}/${pages.length}`:""]];
+    const iw=W/4;info.forEach((r,i)=>{const xr=X2-10-i*iw,xl=X2-i*iw-iw+10;s+=T(xr,y+16,r[0],{size:8,anchor:"end",fill:QC.muted})+T(xl,y+16,r[1],{size:7,fill:QC.muted})+T(xr,y+31,r[2],{size:10,anchor:"end",weight:700})+(r[3]?T(xl,y+31,r[3],{size:8.5,weight:600,fill:QC.teal}):"");if(i)s+=L(X2-i*iw,y+8,X2-i*iw,y+32,{stroke:QC.line,sw:.6})});
+    y+=50;
+    s+=`<rect x="${X1}" y="${y}" width="${W}" height="28" fill="${QC.teal}"/>`;cx.forEach(k=>{s+=T(k.x0+k.w/2,y+12,k.l,{size:8.5,anchor:"middle",weight:700,fill:"#fff"})+(k.e?T(k.x0+k.w/2,y+23,k.e,{size:6.5,anchor:"middle",fill:"#d8e6ee"}):"")});y+=28;
+    rows.forEach(({t,i,c,proj,items,ws,st,h},j)=>{s+=`<rect x="${X1}" y="${y}" width="${W}" height="${h}" fill="${j%2?"#fff":QC.soft}"/>`;
+      const top=y+13;
+      s+=T(cx[0].x0+cx[0].w/2,top,String(i+1),{size:9,anchor:"middle",weight:700});
+      proj.forEach((l,k)=>s+=T(cx[1].x0+cx[1].w-5,top+k*11,l,{size:k?7.8:8.6,anchor:"end",weight:k?400:700,fill:k?QC.muted:"#111"}));if(c&&c.fileNo)s+=T(cx[1].x0+cx[1].w-5,top+proj.length*11,c.fileNo,{size:7.3,anchor:"end",fill:QC.muted});
+      s+=T(cx[2].x0+cx[2].w/2,top,st[1],{size:8.6,anchor:"middle",weight:700})+T(cx[2].x0+cx[2].w/2,top+11,st[2],{size:6.8,anchor:"middle",fill:QC.muted});
+      items.forEach((l,k)=>s+=T(cx[3].x0+cx[3].w-5,top+k*11,l,{size:8.3,anchor:"end"}));
+      s+=T(cx[4].x0+cx[4].w/2,top+2,t.qty===""||t.qty==null?"—":String(t.qty),{size:11,anchor:"middle",weight:700,fill:QC.teal});
+      if(!ws.length)s+=T(cx[5].x0+cx[5].w/2,top,"—",{size:8,anchor:"middle"});ws.forEach((w,k)=>{s+=T(cx[5].x0+cx[5].w-4,top+k*11,w.name,{size:7.8,anchor:"end",weight:600})+(w.nameEn?T(cx[5].x0+4,top+k*11,w.nameEn,{size:6.6,fill:QC.muted}):"")});
+      s+=`<rect x="${sx(cx[6].x0+cx[6].w/2-6)}" y="${sx(y+h/2-6)}" width="12" height="12" rx="2" fill="#fff" stroke="#333" stroke-width=".8"/>`;
+      if(t.note)plWrap(t.note,14).slice(0,3).forEach((l,k)=>s+=T(cx[7].x0+cx[7].w-4,top+k*10,l,{size:6.8,anchor:"end",fill:QC.muted}));
+      s+=L(X1,y+h,X2,y+h,{stroke:QC.line,sw:.4});y+=h});
+    cx.slice(0,-1).forEach(k=>s+=L(k.x0,y-rows.reduce((a,r)=>a+r.h,0)-28,k.x0,y,{stroke:QC.line,sw:.4}));
+    if(!rows.length){s+=T(297,y+20,"لا توجد مهام",{size:10,anchor:"middle",fill:QC.muted});y+=30}
+    const last=pi===pages.length-1;
+    if(last){
+    /* attendance */
+    y+=22;
+    s+=T(X2,y,"الحضور",{size:10,anchor:"end",weight:700,fill:QC.bronze})+T(X1,y,"Attendance",{size:8.5,weight:700,fill:QC.bronze});y+=8;
+    const ws=p.workers.filter(w=>w.active!==false);const cw=W/Math.max(1,Math.min(ws.length,5));
+    ws.slice(0,10).forEach((w,k)=>{const col=k%5,row=Math.floor(k/5);const xr=X2-col*cw;const yy=y+row*30;
+      s+=`<rect x="${sx(xr-cw+4)}" y="${sx(yy+4)}" width="${sx(cw-8)}" height="24" rx="4" fill="#fff" stroke="${QC.line}" stroke-width=".7"/>`+T(xr-10,yy+15,w.name,{size:8.5,anchor:"end",weight:700})+T(xr-10,yy+25,w.nameEn||"",{size:6.8,anchor:"end",fill:QC.muted})+`<rect x="${sx(xr-cw+12)}" y="${sx(yy+10)}" width="11" height="11" rx="2" fill="#fff" stroke="#333" stroke-width=".7"/>`});
+    y+=8+Math.ceil(Math.min(ws.length,10)/5)*30+16;
+    /* warnings written by the supervisor */
+    s+=T(X2,y,"إنذارات اليوم",{size:10,anchor:"end",weight:700,fill:QC.bronze})+T(X1,y,"Warnings today",{size:8.5,weight:700,fill:QC.bronze})+TB(297,y,"আজকের সতর্কতা",8,"middle",QC.bronze);y+=6;
+    const WC=[["العامل / Worker",150],["السبب / Reason",265],["توقيع المشرف / Signature",120]];
+    let wx=X2;s+=`<rect x="${X1}" y="${y}" width="${W}" height="16" fill="${QC.soft}"/>`;WC.forEach(([l,w])=>{s+=T(wx-w/2,y+11,l,{size:7.5,anchor:"middle",weight:700});wx-=w});y+=16;const wy0=y;
+    for(let k=0;k<3;k++){s+=L(X1,y+21,X2,y+21,{stroke:QC.line,sw:.6});y+=21}
+    wx=X2;WC.slice(0,-1).forEach(([,w])=>{wx-=w;s+=L(wx,wy0,wx,y,{stroke:QC.line,sw:.4})});
+    /* supervisor notes: lined space up to the signatures */
+    y+=20;if(y<690){s+=T(X2,y,"ملاحظات المشرف",{size:10,anchor:"end",weight:700,fill:QC.bronze})+T(X1,y,"Supervisor notes",{size:8.5,weight:700,fill:QC.bronze});y+=6;while(y+22<=712){y+=22;s+=L(X1,y,X2,y,{stroke:QC.line,sw:.5,dash:"2 2"})}}
+    /* signatures */
+    y=Math.max(y+22,730);s+=T(X2,y,"توقيع المشرف: ....................................",{size:8.5,anchor:"end"})+T(X1+215,y,"اعتماد الإدارة: ....................................",{size:8.5,anchor:"end"});
+    }
+    /* rules in small print: Arabic, English, Bengali */
+    let fy=764;s+=L(X1,fy-11,X2,fy-11,{stroke:QC.line,sw:.5});
+    PL_RULES.ar.forEach(l=>{s+=T(297,fy,l,{size:6.6,anchor:"middle",fill:"#333"});fy+=9});
+    PL_RULES.en.forEach(l=>{s+=T(297,fy,l,{size:6.3,anchor:"middle",fill:"#333"});fy+=9});
+    PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10});
+    s+=T(297,834,"مصنع برج القمة للأعمال المعدنية - الرياض",{size:6.8,anchor:"middle",fill:QC.muted});
+    return s+"</svg>"})}
+async function plPdfBlob(dates){const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});let first=true;
+  for(const d of dates)for(const svg of plSheetSVGs(d,logo)){if(!first)pdf.addPage("a4","portrait");first=false;pdf.addImage(await svgToJpeg(svg,3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
+async function plPdf(dates,mode){if(S.pdfBusy)return;S.pdfBusy=true;render();let file=null;
+  const name=(dates.length>1?`خطة-الإنتاج-أسبوع-${dates[0]}`:`خطة-الإنتاج-${dates[0]}`)+".pdf";
+  try{const b=await plPdfBlob(dates);file=new File([b],name,{type:"application/pdf"})}catch(e){toast("تعذّر إنشاء ملف PDF")}
+  S.pdfBusy=false;render();if(!file)return;
+  if(mode==="share"){const d=dates[0];const tasks=S.plan.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
+    const text=`خطة الإنتاج - ${PL_DAYS_AR[plD(d).getDay()]} ${d}\n`+tasks.map((t,i)=>`${i+1}) ${plProj(t)} · ${plStage(t.stage)[1]}${t.qty!==""&&t.qty!=null?" · العدد "+t.qty:""}\n   ${String(t.items||"").replace(/\n/g," / ")}${(t.workers||[]).length?"\n   العمال: "+t.workers.map(id=>plPerson(id).name).join("، "):""}`).join("\n")+`\n\nالمطلوب: تنفيذ الخطة وتعبئة الورقة (تم / ملاحظات / الحضور / الإنذارات) وإرسالها آخر اليوم.`;
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"خطة الإنتاج "+d,text});return}}catch(e){if(e&&e.name==="AbortError")return}
+    if(S.downloads){try{await S.downloads.save({filename:file.name,data:file})}catch(e){}}
+    const ph=waPhone(S.plan.supervisor.phone||"");const w=window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text+"\n\n(ملف PDF مرفق)")}`,"_blank","noopener");
+    if(!w){try{await navigator.clipboard.writeText(text)}catch(e){}toast("نسخت نص الخطة. الصقه في واتساب وأرفق ملف PDF",{kind:"warn"})}else toast(ph?"حُفظ ملف PDF. أرفقه في محادثة شاهين اللي انفتحت":"حُفظ ملف PDF. أضف جوال شاهين من «العمال والمشرف» لفتح محادثته مباشرة",{kind:"info"});return}
+  if(S.downloads)await S.downloads.save({filename:file.name,data:file}).catch(()=>{});else toast("التنزيل غير متاح هنا")}
+
 function render(){
   const a=document.activeElement;const aid=a&&a.id;let ss=null,se=null;try{ss=a.selectionStart;se=a.selectionEnd}catch(e){}
   const c=S.id?cur():null;
   if(S.id&&!c&&S.loaded){S.id=null}
   let main;
   if(S.id&&!c)main=`<div class="card empty"><p class="muted">جارٍ فتح الملف…</p></div>`;
-  else main=S.settings&&S.cfgDraft?settingsView():c?clientView(c):S.qid?quoteEditor():S.section==="quotes"?quotesListView():listView();
+  else main=S.settings&&S.cfgDraft?settingsView():c?clientView(c):S.qid?quoteEditor():S.section==="quotes"?quotesListView():S.section==="plan"?planView():listView();
   app.innerHTML=topbar()+`<main class="wrap">${!S.canWrite&&db?`<div class="note">صلاحيتك للعرض فقط. اطلب من مالك البرنامج صلاحية «مساهم» أو «محرر» للتعديل.</div>`:""}${main}</main>`+(S.lightbox?`<div class="lb" data-act="unzoom"><img src="${blob(S.lightbox)}" alt="صورة مكبرة"></div>`:"");
   app.querySelectorAll('input[type=date],input[type=time],input[type=month]').forEach(x=>x.lang="en");
   /* number fields as plain text: browsers with Arabic regional settings show type=number digits as ١٢٣ */
@@ -1988,7 +2245,7 @@ function openQuote(id){const q=S.quotes.find(x=>x._id===id);S.qsel=new Set();S.q
 
 /* --- views --- */
 function sectionNav(){const open=S.quotes.filter(q=>["مسودة","مرسل للعميل"].includes(q.status)&&!qExpired(q)).length;
-  return `<nav class="seg" aria-label="الأقسام"><button data-act="sec" data-sec="clients" aria-pressed="${S.section==="clients"}">ملفات العملاء <span class="cnt num">${S.clients.length}</span></button><button data-act="sec" data-sec="quotes" aria-pressed="${S.section==="quotes"}">عروض الأسعار المبدئية <span class="cnt num">${S.quotes.length}</span>${open?`<span class="dot" title="عروض مفتوحة"></span>`:""}</button></nav>`}
+  return `<nav class="seg" aria-label="الأقسام"><button data-act="sec" data-sec="clients" aria-pressed="${S.section==="clients"}">ملفات العملاء <span class="cnt num">${S.clients.length}</span></button><button data-act="sec" data-sec="quotes" aria-pressed="${S.section==="quotes"}">عروض الأسعار المبدئية <span class="cnt num">${S.quotes.length}</span>${open?`<span class="dot" title="عروض مفتوحة"></span>`:""}</button><button data-act="sec" data-sec="plan" aria-pressed="${S.section==="plan"}">خطة الإنتاج ${(()=>{const n=S.plan.tasks.filter(t=>t.date===today()).length;return n?`<span class="cnt num">${n}</span>`:""})()}</button></nav>`}
 function quotesListView(){
   const Qs=S.quotes;const tot=q=>qTotals(q).total;
   const open=Qs.filter(q=>["مسودة","مرسل للعميل"].includes(qStatus(q)));const won=Qs.filter(q=>q.status==="معتمد");const decided=Qs.filter(q=>["معتمد","مرفوض"].includes(q.status)||qExpired(q));
@@ -2172,7 +2429,8 @@ async function act(el){
   if(a==="back"){if(S.settings){S.settings=false;S.confirm=null;render();window.scrollTo(0,0);return}
     if(S.qid&&!S.id){await qSaveNow();S.qid=null;S.qd=null;S.section="quotes";try{history.replaceState(null,"","#quotes")}catch(e){location.hash="quotes"}render();window.scrollTo(0,0);return}
     location.hash="";S.id=null;render();window.scrollTo(0,0);return}
-  if(a==="sec"){S.section=el.dataset.sec;try{history.replaceState(null,"",S.section==="quotes"?"#quotes":location.pathname)}catch(e){}render();return}
+  if(a.startsWith("pl-")){await planAct(a,el);return}
+  if(a==="sec"){S.section=el.dataset.sec;try{history.replaceState(null,"",S.section==="quotes"?"#quotes":S.section==="plan"?"#plan":location.pathname)}catch(e){}render();return}
   if(a==="codes-pdf"){codesPdf();return}
   if(a==="q-new"){if(!db)return;const ref=db.collection("quotes").doc();const q=newQuote();try{await ref.set(q);S.everWrote=true}catch(e){handleWriteErr(e);return}S.section="quotes";S.quotes=[...S.quotes,{...q,_id:ref.id}];openQuote(ref.id);toast("أُنشئ العرض "+q.no);return}
   if(a==="q-open"){openQuote(el.dataset.id);return}
@@ -2454,7 +2712,7 @@ async function upload(files){
 
 function go(id,tab){S.msel=new Set();S.exsel=new Set();S.psel=new Set();S.gsel=new Set();S.id=id;S.tab=tab||"info";S.confirm=null;try{history.replaceState(null,"","#c-"+id)}catch(e){location.hash="c-"+id}render();window.scrollTo(0,0)}
 function fromHash(){const h=location.hash;const m=/^#c-([A-Za-z0-9_.~:@+-]+)$/.exec(h);const mq=/^#q-([A-Za-z0-9_.~:@+-]+)$/.exec(h);S.id=m?m[1]:null;if(!m)S.tab="info";
-  if(mq){S.section="quotes";if(S.qid!==mq[1]){S.qid=mq[1];const q=S.quotes.find(x=>x._id===mq[1]);S.qd=q?clone(q):null}}else{S.qid=null;S.qd=null;if(h==="#quotes")S.section="quotes"}render()}
+  if(mq){S.section="quotes";if(S.qid!==mq[1]){S.qid=mq[1];const q=S.quotes.find(x=>x._id===mq[1]);S.qd=q?clone(q):null}}else{S.qid=null;S.qd=null;if(h==="#quotes")S.section="quotes";if(h==="#plan")S.section="plan"}render()}
 
 /* ---------- events ---------- */
 document.addEventListener("click",e=>{const el=e.target.closest("[data-act]");if(!el||el.tagName==="SELECT")return;if(el.tagName==="INPUT")return;e.preventDefault();act(el)});
@@ -2525,6 +2783,7 @@ const onField=e=>{const el=e.target;
 };
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.num){const v=toLat(el.value).replace(/[^\d.\-]/g,"");if(v!==el.value){let a=null;try{a=el.selectionStart}catch(_){}el.value=v;try{if(a!=null)el.setSelectionRange(Math.min(a,v.length),Math.min(a,v.length))}catch(_){}}}},true);
 document.addEventListener("input",onField);
+document.addEventListener("input",e=>{const el=e.target;if(!el||!el.dataset||el.tagName==="SELECT")return;if(el.dataset.pl!=null&&el.type!=="date")S.plEd[el.dataset.pl]=el.value;else if(el.dataset.pln!=null)S.plNew[el.dataset.pln]=el.value;else if(el.dataset.plw!=null)S.plW[el.dataset.plw]=el.value});
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="exc-in")S.excDraft=e.target.value;if(e.target&&e.target.id==="cc-in")S.ccDraft=e.target.value});
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.ib&&el.tagName!=="SELECT"){const i=el.dataset.ib.lastIndexOf("|");(S.draft["ib:"+el.dataset.ib.slice(0,i)]=S.draft["ib:"+el.dataset.ib.slice(0,i)]||{})[el.dataset.ib.slice(i+1)]=toLat(el.value)}});
 /* drag & drop / paste anywhere in a client file → smart intake */
@@ -2541,6 +2800,7 @@ document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.da
 })();
 document.addEventListener("change",async e=>{
   const el=e.target;onField(e);
+  if(el.dataset&&(el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
   if(el.dataset.sh&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.sh.lastIndexOf("|");const id=el.dataset.sh.slice(0,i),f=el.dataset.sh.slice(i+1);let v=el.value;if(["w","h","qty","rev","fixedH"].includes(f))v=N(v);
     await shopMutate(c,l=>l.map(it=>{if(it.id!==id)return it;const n={...it,[f]:v};if(f==="kind"&&KINDS[v])n.recipe=KINDS[v][2];return n}));return}
   if(el.dataset.ex&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.ex.lastIndexOf("|");await exEdit(c,el.dataset.ex.slice(0,i),el.dataset.ex.slice(i+1),el.value);return}
@@ -2593,7 +2853,7 @@ document.addEventListener("change",async e=>{
   }
 });
 window.addEventListener("hashchange",fromHash);
-document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.calcedit){S.openCalcEdit=d.open;return}if(d.dataset&&d.dataset.spectxt){S.openSpecTxt=d.open;return}if(d.dataset&&d.dataset.en){S.openEn=d.open;return}if(d.dataset&&d.dataset.shop){if(d.open)S.openShop=d.dataset.shop;else if(S.openShop===d.dataset.shop)S.openShop=null;return}if(d.dataset&&d.dataset.ri!=null){if(d.open)S.openRecipe=+d.dataset.ri;else if(S.openRecipe===+d.dataset.ri)S.openRecipe=null}},true);
+document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.plteam){S.plTeam=d.open;return}if(d.dataset&&d.dataset.calcedit){S.openCalcEdit=d.open;return}if(d.dataset&&d.dataset.spectxt){S.openSpecTxt=d.open;return}if(d.dataset&&d.dataset.en){S.openEn=d.open;return}if(d.dataset&&d.dataset.shop){if(d.open)S.openShop=d.dataset.shop;else if(S.openShop===d.dataset.shop)S.openShop=null;return}if(d.dataset&&d.dataset.ri!=null){if(d.open)S.openRecipe=+d.dataset.ri;else if(S.openRecipe===+d.dataset.ri)S.openRecipe=null}},true);
 
 /* ---------- smart document intake: drop any file → classify → extract → review → auto-fill ---------- */
 const DOC_TYPES={
@@ -3584,6 +3844,7 @@ fromHash();
     if(S.qid){const q=S.quotes.find(x=>x._id===S.qid);if(q&&!S.qDirty&&!(document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.q))S.qd=clone(q);if(!S.qd&&q)S.qd=clone(q)}
     render();
   },()=>{});
+  db.doc("settings/plan").onSnapshot(snap=>{S.plan=planNorm(snap.exists?snap.data():null);render()},()=>{});
   db.doc("settings/takeoff").onSnapshot(snap=>{
     if(snap.exists){const d=snap.data();S.cfg={...clone(DEFAULT_CFG),...clone(d),company:{...clone(DEFAULT_CFG.company),...clone(d.company||{})},prices:{...clone(DEFAULT_CFG.prices),...clone(d.prices||{})}};S.cfgSaved=Array.isArray(d.recipes);upgradeCfg(S.cfg)}
     if(CO().logo&&(!S.logoData||S.logoData.id!==CO().logo))logoHref(true).then(()=>render());
