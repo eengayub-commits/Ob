@@ -722,7 +722,7 @@ function planView(){
     <div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="pl-add">إضافة المهمة</button></div></div>`:"";
   const undone=tasks.filter(t=>t.status!=="done").length;
   const head=`<div class="card"><div class="pl-head"><div><h3 style="margin:0">خطة الإنتاج اليومية</h3><div class="small muted">المشرف: <b>${esc(plWName(p.supervisor))}</b> · ${PL_DAYS_AR[plD(d).getDay()]} <span class="num">${d}</span> · <span class="num">${tasks.length}</span> مهمة</div></div>
-    <div class="toolbar"><span class="seg pl-lang" role="group" aria-label="لغة الورقة"><button data-act="pl-lang" data-v="en" aria-pressed="${plLang()==="en"}">English</button><button data-act="pl-lang" data-v="ar" aria-pressed="${plLang()==="ar"}">عربي</button></span><button class="primary" data-act="pl-pdf" ${S.pdfBusy||!tasks.length?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة ورقة اليوم PDF"}</button><button data-act="pl-share" ${S.pdfBusy||!tasks.length?"disabled":""}>إرسال لشاهين واتساب</button><button class="ghost" data-act="pl-wpdf" ${S.pdfBusy?"disabled":""}>طباعة الأسبوع</button>${W_&&undone?`<button class="ghost" data-act="pl-carry">ترحيل غير المنجز لليوم التالي</button>`:""}</div></div>
+    <div class="toolbar"><span class="seg pl-lang" role="group" aria-label="لغة الورقة"><button data-act="pl-lang" data-v="en" aria-pressed="${plLang()==="en"}">English</button><button data-act="pl-lang" data-v="ar" aria-pressed="${plLang()==="ar"}">عربي</button></span><button class="primary" data-act="pl-pdf" ${S.pdfBusy||!tasks.length?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة ورقة اليوم PDF"}</button><button data-act="pl-share" ${S.pdfBusy||!tasks.length?"disabled":""}>إرسال لشاهين واتساب</button><button class="ghost" data-act="pl-wpdf" ${S.pdfBusy?"disabled":""}>طباعة الأسبوع</button><button class="ghost" data-act="pl-rules" ${S.pdfBusy?"disabled":""}>لائحة النظام PDF</button>${W_&&undone?`<button class="ghost" data-act="pl-carry">ترحيل غير المنجز لليوم التالي</button>`:""}</div></div>
     ${strip}
     <div class="pl-tasks">${rows||`<p class="muted" style="margin:6px 0">لا توجد مهام لهذا اليوم. أضف مهمة من الأسفل.</p>`}</div>
     <p class="small muted" style="margin:0">بعد ما يرجّع شاهين الورقة: غيّر حالة كل مهمة (تم / جزئي مع العدد المنجز / متأخر مع السبب). تقدر تنقل أي مهمة ليوم ثاني من خانة «اليوم».</p>
@@ -784,6 +784,7 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
   if(a==="pl-kdel"){if(S.confirm!=="plk:"+id){S.confirm="plk:"+id;render();return}S.confirm=null;await plSave(q=>{q.workers=q.workers.filter(x=>x.id!==id)},"حُذف العامل");return}
   if(a==="pl-pdf"){plPdf([S.plDate],"save");return}
   if(a==="pl-wpdf"){const ds=plWeek(S.plDate).filter(x=>p.tasks.some(t=>t.date===x));if(!ds.length){toast("لا توجد مهام في هذا الأسبوع");return}plPdf(ds,"save");return}
+  if(a==="pl-rules"){plNoticePdf();return}
   if(a==="pl-share"){plPdf([S.plDate],"share");return}
 }
 async function planChange(el){
@@ -931,6 +932,70 @@ function plSheetSVGsAr(d,logo){const p=S.plan;const co=CO();const X1=30,X2=565,W
     PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10});
     s+=T(297,834,"مصنع برج القمة للأعمال المعدنية - الرياض",{size:6.8,anchor:"middle",fill:QC.muted});
     return s+"</svg>"})}
+/* ---- factory rules notice (Arabic / simple English / Bengali), one page each ---- */
+const PL_NOTICE={
+ar:{rtl:1,title:"نظام العمل في المصنع",sub:s=>`يُطبَّق على جميع العمال · المشرف المسؤول: ${s}`,
+  sec:[["الدوام والحضور",["الحضور في الوقت المحدد، وتسجيل الحضور يومياً عند المشرف.","عدم مغادرة مكان العمل إلا بإذن المشرف.","الغياب بإذن مسبق من الإدارة، وفي الطوارئ يُبلَّغ المشرف فوراً."]],
+    ["أثناء العمل",["الالتزام بخطة الإنتاج اليومية والعمل المحدد لكل عامل.","ممنوع الجلوس بدون عمل، وممنوع كثرة الكلام وترك العمل.","ممنوع استخدام الجوال أثناء العمل إلا في وقت الاستراحة.","الاستراحة في وقتها المحدد فقط."]],
+    ["السلامة",["لبس القفازات ونظارة الحماية وحذاء السلامة أثناء العمل.","لبس واقي الأذن عند العمل على مكائن القص.","ممنوع تشغيل أي ماكينة بدون تدريب أو إذن المشرف.","أي إصابة أو خطر يُبلَّغ عنه المشرف فوراً."]],
+    ["الجودة والمواد",["القص حسب الـ Cutting List فقط، والتأكد من المقاس قبل القص.","حماية القطاعات والزجاج من الخدش والكسر.","أي خطأ في القص أو التجميع يُبلَّغ عنه المشرف فوراً ولا يُخفى.","المحافظة على العدد، وتنظيف مكان العمل آخر اليوم."]]],
+  lad:"الإنذارات والخصم",steps:[["المرة الأولى","تنبيه شفهي"],["المرة الثانية","إنذار كتابي"],["المرة الثالثة","خصم نصف يوم"],["الرابعة وما بعدها","خصم يوم"]],ladNote:"يتصفّر العدّاد أول كل شهر. الخصم يُعتمد من الإدارة فقط.",
+  supT:s=>`مسؤوليات المشرف (${s})`,sup:["استلام خطة الإنتاج اليومية من الإدارة وتوزيع العمل على العمال.","متابعة العمال والعمل معهم، والتأكد من الجودة والتسليم في الموعد.","تسجيل الحضور يومياً في ورقة الإنتاج.","إنذار العامل المتقاعس أو كثير الكلام، وتسجيل الإنذار في الورقة.","تطبيق تعليمات السلامة والنظافة في المصنع.","إبلاغ الإدارة مبكراً عن أي نقص في المواد أو عطل في المكائن.","تسليم ورقة الإنتاج معبّأة للإدارة آخر كل يوم.","التأخر عن تسليم الإنتاج المطلوب بدون عذر مقبول يؤدي إلى الخصم من المشرف."],
+  ack:"اطّلعت على النظام وأتعهد بالالتزام به",cols:["الاسم","التوقيع","التاريخ"],supL:"المشرف",mgmt:"الإدارة"},
+en:{title:"FACTORY WORK RULES",sub:s=>`For all workers · Supervisor: ${s}`,
+  sec:[["Time and attendance",["Come on time. Sign attendance with the supervisor every day.","Do not leave the work place without the supervisor's permission.","For absence, take permission from the management before. In emergency, call the supervisor at once."]],
+    ["During work",["Follow the daily production plan and the job given to you.","No sitting without work. No talking too much and leaving the work.","No mobile phone during work. Use it only in break time.","Take the break only at break time."]],
+    ["Safety",["Wear gloves, safety glasses and safety shoes at work.","Wear ear protection when you work on cutting machines.","Do not use any machine without training or the supervisor's permission.","Tell the supervisor at once about any injury or danger."]],
+    ["Quality and materials",["Cut only by the Cutting List. Check the size before you cut.","Protect profiles and glass from scratches and breaking.","Any mistake in cutting or assembly: tell the supervisor at once. Do not hide it.","Take care of the tools. Clean your work place at the end of the day."]]],
+  lad:"Warnings and salary cut",steps:[["1st time","Verbal warning"],["2nd time","Written warning"],["3rd time","Half day cut"],["4th time and more","One day cut"]],ladNote:"The count starts again at the start of every month. Only the management approves a salary cut.",
+  supT:s=>`Supervisor (${s}) duties`,sup:["Take the daily production plan from the management and give the jobs to the workers.","Follow the workers and work with them. Make sure of good quality and on-time delivery.","Write the attendance every day on the production sheet.","Warn any worker who does not work or talks too much, and write it on the sheet.","Make sure everyone follows safety and keeps the factory clean.","Tell the management early about missing materials or machine problems.","Give the filled production sheet to the management at the end of every day.","If the planned work is late without a good reason = salary cut for the supervisor."],
+  ack:"I have read these rules and I will follow them",cols:["Name","Signature","Date"],supL:"Supervisor",mgmt:"Management"},
+bn:{bn:1,title:"কারখানার কাজের নিয়ম",sub:s=>`সকল কর্মীর জন্য · সুপারভাইজার: ${s}`,
+  sec:[["সময় ও উপস্থিতি",["সময়মতো কাজে আসুন। প্রতিদিন সুপারভাইজারের কাছে উপস্থিতি দিন।","সুপারভাইজারের অনুমতি ছাড়া কাজের জায়গা ছেড়ে যাবেন না।","ছুটির জন্য আগে ব্যবস্থাপনার অনুমতি নিন। জরুরি হলে সাথে সাথে সুপারভাইজারকে জানান।"]],
+    ["কাজের সময়",["প্রতিদিনের উৎপাদন পরিকল্পনা ও আপনাকে দেওয়া কাজ মেনে চলুন।","কাজ ছাড়া বসে থাকা যাবে না। বেশি কথা বলে কাজ ফেলে রাখা যাবে না।","কাজের সময় মোবাইল ব্যবহার নিষেধ। শুধু বিরতির সময় ব্যবহার করুন।","বিরতি শুধু নির্ধারিত সময়ে নিন।"]],
+    ["নিরাপত্তা",["কাজের সময় গ্লাভস, নিরাপত্তা চশমা ও সেফটি জুতা পরুন।","কাটিং মেশিনে কাজ করার সময় কানের সুরক্ষা পরুন।","প্রশিক্ষণ বা সুপারভাইজারের অনুমতি ছাড়া কোনো মেশিন চালাবেন না।","কোনো আঘাত বা বিপদ হলে সাথে সাথে সুপারভাইজারকে জানান।"]],
+    ["মান ও মালামাল",["শুধু Cutting List অনুযায়ী কাটুন। কাটার আগে মাপ দেখে নিন।","প্রোফাইল ও কাচে যেন দাগ না পড়ে বা না ভাঙে, খেয়াল রাখুন।","কাটা বা জোড়ায় কোনো ভুল হলে সাথে সাথে সুপারভাইজারকে জানান। লুকাবেন না।","যন্ত্রপাতির যত্ন নিন। দিনের শেষে কাজের জায়গা পরিষ্কার করুন।"]]],
+  lad:"সতর্কতা ও বেতন কাটা",steps:[["প্রথম বার","মৌখিক সতর্কতা"],["দ্বিতীয় বার","লিখিত সতর্কতা"],["তৃতীয় বার","অর্ধেক দিনের বেতন কাটা"],["চতুর্থ বার ও পরে","এক দিনের বেতন কাটা"]],ladNote:"প্রতি মাসের শুরুতে গণনা আবার শুরু হয়। বেতন কাটা শুধু ব্যবস্থাপনা অনুমোদন করে।",
+  supT:s=>`সুপারভাইজার (${s})-এর দায়িত্ব`,sup:["ব্যবস্থাপনার কাছ থেকে দৈনিক উৎপাদন পরিকল্পনা নিয়ে কর্মীদের কাজ ভাগ করে দেওয়া।","কর্মীদের তদারকি করা ও তাদের সাথে কাজ করা। মান ঠিক রাখা ও সময়মতো কাজ শেষ করা।","প্রতিদিন উৎপাদন শিটে উপস্থিতি লেখা।","যে কর্মী কাজ করে না বা বেশি কথা বলে তাকে সতর্ক করা এবং শিটে লেখা।","সবাই নিরাপত্তা মানছে ও কারখানা পরিষ্কার রাখছে কিনা দেখা।","মালামালের ঘাটতি বা মেশিনের সমস্যা আগেই ব্যবস্থাপনাকে জানানো।","প্রতিদিন শেষে পূরণ করা উৎপাদন শিট ব্যবস্থাপনাকে দেওয়া।","যুক্তিসঙ্গত কারণ ছাড়া পরিকল্পিত কাজ দেরি হলে সুপারভাইজারের বেতন কাটা হবে।"],
+  ack:"আমি এই নিয়মগুলো পড়েছি এবং মেনে চলব",cols:["নাম","স্বাক্ষর","তারিখ"],supL:"সুপারভাইজার",mgmt:"ব্যবস্থাপনা"}};
+function plNoticeSVGs(logo){const p=S.plan;const co=CO();const X1=34,X2=561,W=X2-X1;
+  const supName={ar:p.supervisor.name,en:p.supervisor.nameEn||p.supervisor.name,bn:p.supervisor.name==="شاهين"?"শাহীন":(p.supervisor.nameEn||p.supervisor.name)};
+  return ["ar","en","bn"].map(lg=>{const L_=PL_NOTICE[lg];const R=!!L_.rtl;
+    const tx=(x,y,s,o={})=>L_.bn?TB(x,y,s,(o.size||9)*1.12,o.anchor||"start",o.fill||"#222").replace("<text ",`<text font-weight="${o.weight||400}" `):T(x,y,s,o);
+    const xs=R?X2:X1,an=R?"end":"start",sg=R?-1:1;
+    const maxC=L_.bn?92:R?96:100;
+    let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#fff"/><rect x="0" y="0" width="595" height="6" fill="${QC.teal}"/><rect x="0" y="6" width="595" height="2" fill="${QC.bronze}"/>`;
+    if(logo)s+=`<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${R?X2-44:X1}" y="16" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`;
+    s+=T(R?X2-(logo?52:0):X2,38,co.nameAr,{size:12,anchor:"end",weight:700})+T(R?X1:X1+(logo?52:0),38,co.nameEn,{size:10.5,weight:700})+T(R?X1:X1+(logo?52:0),51,"ALUMINIUM & GLASS WORKS",{size:7,fill:QC.muted});
+    s+=L(X1,66,X2,66,{stroke:QC.line,sw:.8});
+    s+=tx(297,96,L_.title,{size:20,anchor:"middle",weight:700,fill:QC.teal})+tx(297,113,L_.sub(supName[lg]),{size:9,anchor:"middle",fill:QC.muted});
+    let y=134;
+    const bullets=(arr,size=8.8,lh=12.5)=>{arr.forEach(it=>{plWrap(it,maxC).forEach((l,k)=>{if(!k)s+=`<circle cx="${sx(xs+sg*4)}" cy="${sx(y-3)}" r="1.6" fill="${QC.bronze}"/>`;s+=tx(xs+sg*11,y,l,{size,anchor:an});y+=lh})})};
+    L_.sec.forEach(([h,items],i)=>{s+=`<rect x="${X1}" y="${y-11}" width="${W}" height="16" rx="3" fill="${QC.soft}"/>`+tx(xs+sg*6,y+1,`${i+1}. ${h}`,{size:10,anchor:an,weight:700,fill:QC.teal});y+=19;bullets(items);y+=6});
+    /* warning ladder */
+    s+=tx(xs,y+4,L_.lad,{size:11,anchor:an,weight:700,fill:QC.bronze});y+=12;
+    const bw=(W-18)/4;L_.steps.forEach(([a,b],i)=>{const k=R?3-i:i;const x0=X1+k*(bw+6);const col=["#2b7a4b","#b7791f","#c05621","#c53030"][i];
+      s+=`<rect x="${sx(x0)}" y="${y}" width="${sx(bw)}" height="40" rx="6" fill="#fff" stroke="${col}" stroke-width="1.2"/><rect x="${sx(x0)}" y="${y}" width="${sx(bw)}" height="15" rx="6" fill="${col}"/><rect x="${sx(x0)}" y="${y+9}" width="${sx(bw)}" height="6" fill="${col}"/>`+tx(x0+bw/2,y+11,a,{size:8,anchor:"middle",weight:700,fill:"#fff"})+tx(x0+bw/2,y+31,b,{size:L_.bn?8:9,anchor:"middle",weight:700,fill:col});
+      if(i<3)s+=tx(R?x0-3:x0+bw+3,y+24,R?"←":"→",{size:9,anchor:"middle",fill:QC.muted})});
+    y+=54;s+=tx(297,y,L_.ladNote,{size:8.3,anchor:"middle",fill:"#333"});y+=20;
+    /* supervisor duties */
+    const sy0=y-12;s+=tx(xs+sg*8,y+2,L_.supT(supName[lg]),{size:11,anchor:an,weight:700,fill:QC.teal});y+=19;
+    const keep=s;s="";const yb=y;bullets(L_.sup.map(x=>x),8.6,12.2);const body=s;s=keep+`<rect x="${X1}" y="${sy0}" width="${W}" height="${y-sy0+2}" rx="6" fill="none" stroke="${QC.teal}" stroke-width=".9"/>`+body;y+=16;
+    /* acknowledgement */
+    s+=tx(xs,y,L_.ack,{size:9.5,anchor:an,weight:700,fill:QC.bronze});y+=7;
+    const names=[...p.workers.filter(w=>w.active!==false).map(w=>lg==="ar"?w.name:(w.nameEn||w.name)),`${supName[lg]} (${L_.supL})`];
+    const CW=[200,200,127];const rh=Math.max(15,Math.min(19,(770-y-16)/(names.length)));
+    s+=`<rect x="${X1}" y="${y}" width="${W}" height="15" fill="${QC.soft}"/>`;let cxp=R?X2:X1;CW.forEach((w,i)=>{const mid=R?cxp-w/2:cxp+w/2;s+=tx(mid,y+11,L_.cols[i],{size:8.5,anchor:"middle",weight:700});cxp+=R?-w:w});y+=15;const ty=y;
+    names.forEach(n=>{s+=tx(R?X2-8:X1+8,y+rh-5,n,{size:8.8,anchor:an})+L(X1,y+rh,X2,y+rh,{stroke:QC.line,sw:.5});y+=rh});
+    cxp=R?X2:X1;CW.slice(0,-1).forEach(w=>{cxp+=R?-w:w;s+=L(cxp,ty-15,cxp,y,{stroke:QC.line,sw:.5})});
+    y=Math.max(y+24,790);s+=tx(R?X1+150:X2-150,y,`${L_.mgmt}: ....................................`,{size:9,anchor:"middle"});
+    s+=L(X1,812,X2,812,{stroke:QC.line,sw:.6})+T(297,826,`${co.nameEn||"AL QIMMA TOWER FACTORY"} - Riyadh`,{size:7,anchor:"middle",fill:QC.muted});
+    return s+"</svg>"})}
+async function plNoticePdf(){if(S.pdfBusy)return;S.pdfBusy=true;render();
+  try{const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});const pages=plNoticeSVGs(logo);
+    for(let i=0;i<pages.length;i++){if(i)pdf.addPage("a4","portrait");pdf.addImage(await svgToJpeg(pages[i],3.5,595,842),"JPEG",0,0,210,297)}
+    const b=pdf.output("blob");if(S.downloads)await S.downloads.save({filename:"Factory-Rules-نظام-المصنع.pdf",data:b});else toast("التنزيل غير متاح هنا")}catch(e){if(!(e&&e.code==="declined"))toast("تعذّر إنشاء ملف PDF")}
+  S.pdfBusy=false;render()}
 async function plPdfBlob(dates,lang){const fn=lang==="ar"?plSheetSVGsAr:plSheetSVGs;const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});let first=true;
   for(const d of dates)for(const svg of fn(d,logo)){if(!first)pdf.addPage("a4","portrait");first=false;pdf.addImage(await svgToJpeg(svg,3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
 async function plPdf(dates,mode){if(S.pdfBusy)return;const lang=plLang();S.pdfBusy=true;render();let file=null;
