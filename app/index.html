@@ -432,7 +432,7 @@ function topbar(){
   const c=cur();
   return `<header class="top"><div class="wrap">
     <div class="brand">${CO().logo?`<img class="logo" src="${blob(CO().logo)}" alt="">`:`<div class="mark" aria-hidden="true"></div>`}<h1>${esc(CO().nameAr)}<small>سجل ملفات العملاء والمشاريع</small></h1></div>
-    ${c||S.settings||S.qid?`<button data-act="back">${S.settings&&c?"→ رجوع للملف":S.settings&&S.qid?"→ رجوع للعرض":S.qid&&!S.settings?"→ عروض الأسعار":"→ كل الملفات"}</button>`:""}
+    ${c||S.settings||S.qid?`<button data-act="back">${S.settings&&c?"→ رجوع للملف":S.settings&&S.qid?"→ رجوع للعرض":S.qid&&!S.settings?(S.qFrom?"→ رجوع لملف العميل":"→ عروض الأسعار"):"→ كل الملفات"}</button>`:""}
     ${db&&!S.settings?`<button data-act="open-settings">الإعدادات</button>`:""}
     ${S.canWrite&&db&&!c&&!S.settings&&!S.qid?(S.section==="quotes"?`<button class="primary" data-act="q-new">+ عرض سعر جديد</button>`:S.section==="plan"?"":`<button class="primary" data-act="new">+ عميل جديد</button>`):""}
   </div></header>`;
@@ -2379,7 +2379,7 @@ let qSaveT=null,qSaving=Promise.resolve();
 function qScheduleSave(){if(!S.canWrite||!S.qid)return;S.qDirty=true;clearTimeout(qSaveT);qSaveT=setTimeout(qSaveNow,700)}
 function qSaveNow(){clearTimeout(qSaveT);if(!S.qd||!S.qid||!db)return qSaving;const id=S.qid,data={...clone(S.qd),updatedAt:new Date().toISOString()};delete data._id;
   qSaving=qSaving.then(()=>db.doc("quotes/"+id).set(data)).then(()=>{if(S.qid===id){S.qDirty=false;render()}}).catch(e=>{handleWriteErr(e)});return qSaving}
-function openQuote(id){const q=S.quotes.find(x=>x._id===id);S.qsel=new Set();S.qid=id;S.qd=q?clone(q):null;S.qDirty=false;S.confirm=null;try{history.replaceState(null,"","#q-"+id)}catch(e){location.hash="q-"+id}render();window.scrollTo(0,0)}
+function openQuote(id){const q=S.quotes.find(x=>x._id===id);if(!q&&!S.quotes.length){toast("جارٍ تحميل عروض الأسعار، حاول بعد ثانية");return}if(!q){toast("لم يُعثر على عرض السعر المرتبط. ربما حُذف",{kind:"warn"});return}S.qFrom=S.id?{id:S.id,tab:S.tab}:null;S.id=null;S.settings=false;S.qsel=new Set();S.qid=id;S.qd=q?clone(q):null;S.qDirty=false;S.confirm=null;try{history.replaceState(null,"","#q-"+id)}catch(e){location.hash="q-"+id}render();window.scrollTo(0,0)}
 
 /* --- views --- */
 function sectionNav(){const open=S.quotes.filter(q=>["مسودة","مرسل للعميل"].includes(q.status)&&!qExpired(q)).length;
@@ -2565,7 +2565,7 @@ async function act(el){
   const a=el.dataset.act;const c=cur();const XK=exKeys();
   if(a==="open"){go(el.dataset.id,el.dataset.tab||"info");return}
   if(a==="back"){if(S.settings){S.settings=false;S.confirm=null;render();window.scrollTo(0,0);return}
-    if(S.qid&&!S.id){await qSaveNow();S.qid=null;S.qd=null;S.section="quotes";try{history.replaceState(null,"","#quotes")}catch(e){location.hash="quotes"}render();window.scrollTo(0,0);return}
+    if(S.qid&&!S.id){await qSaveNow();S.qid=null;S.qd=null;if(S.qFrom){const f=S.qFrom;S.qFrom=null;go(f.id,f.tab);return}S.section="quotes";try{history.replaceState(null,"","#quotes")}catch(e){location.hash="quotes"}render();window.scrollTo(0,0);return}
     location.hash="";S.id=null;render();window.scrollTo(0,0);return}
   if(a.startsWith("pl-")){await planAct(a,el);return}
   if(a==="sec"){S.section=el.dataset.sec;try{history.replaceState(null,"",S.section==="quotes"?"#quotes":S.section==="plan"?"#plan":location.pathname)}catch(e){}render();return}
