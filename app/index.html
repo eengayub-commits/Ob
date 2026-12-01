@@ -542,10 +542,14 @@ function uploader(cat,label="رفع ملف",accept=""){
   const busy=S.busy[cat];
   return `<span class="btn upl">${busy?"جارٍ الرفع…":label}<input type="file" multiple data-up="${cat}" ${accept?`accept="${accept}"`:""} ${busy?"disabled":""} aria-label="${esc(label)}"></span>`;
 }
+function docsQuoteBox(c){const P=c.prelim||[];const qs=clientQuotes(c);const W_=S.canWrite&&db;
+  const list=qs.map(q=>{const t=qTotals(q);return `<div class="file"><span class="ext">QTG</span><button class="linkbtn" data-act="q-open" data-id="${esc(q._id)}">${esc(q.no||"")}${q.rev?`-R${q.rev}`:""}${q.origNo?` <span class="small muted">(الأصلي ${esc(q.origNo)})</span>`:""}</button><span class="small">${M(t.total)}</span><span class="pill ${Q_STATUS_CLS[qStatus(q)]||""}">${esc(qStatus(q))}</span></div>`}).join("");
+  return `<div class="dq">${list?`<div class="small muted" style="margin-top:8px">عروض البرنامج لهذا العميل:</div><div class="files">${list}</div>`:""}
+    <div class="toolbar" style="justify-content:flex-start;margin-top:8px">${P.length?(W_?`<button class="primary" data-act="p-quote">${c.quoteId&&S.quotes.some(x=>x._id===c.quoteId)?"تحديث العرض من المقاسات الأولية":"جلب عرض سعر من المقاسات الأولية"} <span class="num">(${P.length} بند)</span></button>`:""):`<span class="small muted">لا توجد مقاسات أولية بعد.</span><button class="ghost" data-act="tab" data-tab="pre">رفع المقاسات الأولية</button>`}</div></div>`}
 function tabDocs(c){
   const block=(cat,title,hint)=>`<div class="card"><h3>${title} ${uploader(cat)}</h3><p class="small muted" style="margin:0">${hint}</p>${fileList(c,cat)}</div>`;
   return `${stageBar(c)}<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
-    ${block("quote","عرض السعر","عرض السعر المعتمد ونسخه السابقة.")}
+    ${block("quote","عرض السعر","عرض السعر المعتمد ونسخه السابقة.").replace(/<\/div>$/,docsQuoteBox(c)+"</div>")}
     ${block("drawings","المخططات","المخططات المعمارية ومخططات الورشة (Shop Drawings).")}
     ${block("other","مستندات أخرى","أي مستندات أخرى تخص المشروع: خطابات، تصاريح، مراسلات.")}
   </div>`;
