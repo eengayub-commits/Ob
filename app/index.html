@@ -1378,8 +1378,9 @@ ${CODE_PROMPT}
 Also return:
 - stated_total: a total count of pieces written on the page (number) or null; stated_total_text: that text as written.
 - flags: short notes IN ARABIC about widths/heights that break the pattern of similar units, missing floors or skipped numbers, unreadable digits (give best reading + alternative), and pending items. Empty list if none.
+PRINTED PRICE QUOTATION: the page may instead be a printed price quotation / proforma (عرض سعر، PI، UNIT PRICE، TOTAL). Then it is an ALUMINIUM sheet (sheet_type "aluminium") even if it has a "glass colour" column. For each line also return: unit_price (price per m² or per piece as printed), price_basis ("m2" when priced per square metre / T.SQM, "unit" when priced per piece, "lump" for a lump-sum line), line_total (the printed line total), area_m2 (the printed area), deducted (true when the line says an area was deducted, e.g. "تم خصم مساحة الباب", or the printed area is clearly smaller than width × height). Put the description (window type + profile section, e.g. "سحاب درفتين مع ثابت علوي - قطاع رويال 12 سم سماكة 1.8 مم") in note. sys = "royal" when the section says رويال/Royal, "saraya" when سرايا/Saraya. Sizes printed in METRES (e.g. 1.784 × 3.134) must be converted to cm (178.4 × 313.4). A priced line without sizes (e.g. "PUSHOUT 22 × 300") is still a line: return it with w_cm/h_cm null, qty, unit_price, price_basis "unit". Also return "quote": {"is_quote":true,"quote_no":"","date":"","client_name":"","attention":"","project":"","location":"","subtotal":null,"discount":null,"net_before_vat":null,"vat":null,"grand_total":null} with the values printed in the header and the totals box (only on the page where they appear; null when not on this page). For normal measurement sheets omit these fields.
 Reply with ONLY this JSON:
-{"sheet_type":"aluminium","rows":[{"ref":"14-D3","w_cm":145.5,"h_cm":120,"qty":1,"group":"regular","type":"sliding2","sys":"","note":"","unclear":false,"alt":"","pending":false,"glass_type":"","thickness":""}],"stated_total":null,"stated_total_text":"","flags":[]}
+{"sheet_type":"aluminium","rows":[{"ref":"14-D3","w_cm":145.5,"h_cm":120,"qty":1,"group":"regular","type":"sliding2","sys":"","note":"","unclear":false,"alt":"","pending":false,"glass_type":"","thickness":"","unit_price":null,"price_basis":"","line_total":null,"area_m2":null,"deducted":false}],"stated_total":null,"stated_total_text":"","flags":[],"quote":null}
 type (aluminium sheets): best match from this list, using the item code or written description: ${KIND_LIST.map(([k,v])=>k+" = "+v[1]).join("; ")}; use "other" when unsure.
 sys: "royal" or "saraya" when the profile system is written for the row or for the whole sheet (رويال / Royal, سرايا / Saraya), or when the engineer's instructions say so; otherwise "".
 sheet_type: "glass" when the sheet is a GLASS cutting / order list (titles such as زجاج، Glass، سيكوريت، دبل، مقاسات الزجاج، or a glass supplier form listing pane sizes with glass type/thickness); otherwise "aluminium" (window/door opening sizes). For glass sheets fill glass_type (e.g. "دبل 24 مم سيكوريت", "SN-70T") and thickness when written on the line or in the header.`}
@@ -1393,30 +1394,31 @@ async function runExtract(c){
   try{
     const pages=[];for(const f of sheets){const imgs=await sheetImages(f);imgs.forEach(b=>pages.push({b,src:f.name}))}
     if(!pages.length)throw{code:"image_rejected"};
-    const rows=[],flags=[],totals=[],kinds=[];
+    const rows=[],flags=[],totals=[],kinds=[],qInfo={};
     const prevPend=((S.clients.find(x=>x._id===cid)||c).pendingSite||[]).map(p=>p.ref).filter(Boolean);
     const cc=S.clients.find(x=>x._id===cid)||c;const userNotes=[cc[XK.n],...((cc[XK.e]&&cc[XK.e].chat)||[]).filter(m=>m.role==="user").map(m=>m.text)].filter(Boolean);
     const glassHint=sheets.some(f=>/glass|زجاج|سيكوريت/i.test(f.name||""))||userNotes.some(t=>/زجاج|glass/i.test(t));
-    const notesTxt=(XK.st==="glass"?`\nThis is a GLASS sizes sheet (glass cutting sizes): set sheet_type "glass" and fill glass_type / thickness.`:XK.st==="pre"?`\nThis is a PRELIMINARY site measurement sheet used for a price quotation.`:"")+(userNotes.length?`\nINSTRUCTIONS FROM THE FACTORY ENGINEER (follow them, they override defaults):\n- ${userNotes.join("\n- ")}`:"")+(glassHint?`\nThis is very likely a GLASS sheet (the word glass / زجاج appears): set sheet_type "glass".`:"")+`\nIf the word "GLASS" or "زجاج" is written anywhere on the sheet (title, header, column), sheet_type MUST be "glass".`;
+    const notesTxt=(XK.st==="glass"?`\nThis is a GLASS sizes sheet (glass cutting sizes): set sheet_type "glass" and fill glass_type / thickness.`:XK.st==="pre"?`\nThis is a PRELIMINARY site measurement sheet used for a price quotation.`:"")+(userNotes.length?`\nINSTRUCTIONS FROM THE FACTORY ENGINEER (follow them, they override defaults):\n- ${userNotes.join("\n- ")}`:"")+(glassHint?`\nThis is very likely a GLASS sheet (the word glass / زجاج appears): set sheet_type "glass".`:"")+`\nIf the word "GLASS" or "زجاج" is written anywhere on the sheet (title, header, column), sheet_type MUST be "glass" — except a printed price quotation for aluminium windows/doors, which stays "aluminium".`;
     const pf=prevPend.length?(a,b)=>exPrompt(a,b)+notesTxt+`\nNOTE: a previous survey of this project listed these openings WITHOUT sizes because they were not ready on site yet: ${prevPend.join(", ")}. Look for them carefully on this sheet and read their sizes if now written. An opening written without a size means it is still not ready on site: return it with w_cm and h_cm null and do NOT mention it in flags.`:(a,b)=>exPrompt(a,b)+notesTxt+`\nAn opening written without a size means it is not ready on site yet: return it with w_cm and h_cm null and do NOT mention it in flags.`;
     for(let i=0;i<pages.length;i++){
       ex.msg=`جارٍ قراءة الصفحة ${i+1} من ${pages.length}… (قد تأخذ دقيقة)`;render();
       const out=await readPage(pf,i+1,pages.length,pages[i].b,ex.ctl.signal,"rows",st=>{ex.msg=st==="verify"?`مراجعة أرقام الصفحة ${i+1} من ${pages.length} والتأكد منها…`:`قراءة الصفحة ${i+1} من ${pages.length} بدقة عالية…`;render()});
       (out&&out.rows||[]).forEach(r=>{const w=Math.round(N(r.w_cm)*10),h=Math.round(N(r.h_cm)*10);
-        rows.push({id:uid(),ref:toLat(String(r.ref||"")).trim(),w,h,qty:Math.max(1,Math.round(N(r.qty)||1)),group:GROUPS[r.group]?r.group:"regular",note:toLat(String(r.note||"")),unclear:!!r.unclear,alt:toLat(String(r.alt||"")),pending:!!r.pending,page:i+1,gtype:toLat(String(r.glass_type||"")),thick:toLat(String(r.thickness||"")),type:KINDS[r.type]?r.type:"",sys:r.sys==="royal"||r.sys==="saraya"?r.sys:""})});
+        rows.push({id:uid(),ref:toLat(String(r.ref||"")).trim(),w,h,qty:Math.max(1,Math.round(N(r.qty)||1)),group:GROUPS[r.group]?r.group:"regular",note:toLat(String(r.note||"")),unclear:!!r.unclear,alt:toLat(String(r.alt||"")),pending:!!r.pending,page:i+1,gtype:toLat(String(r.glass_type||"")),thick:toLat(String(r.thickness||"")),type:KINDS[r.type]?r.type:"",sys:r.sys==="royal"||r.sys==="saraya"?r.sys:"",...(N(r.unit_price)>0?{price:N(r.unit_price),pricing:["m2","unit","lump"].includes(r.price_basis)?r.price_basis:"m2",ltotal:N(r.line_total)||0,area:N(r.area_m2)||0,ded:!!r.deducted}:{})})});
+      if(out&&out.quote&&out.quote.is_quote){const qn=out.quote;Object.entries(qn).forEach(([k,v])=>{if(v!=null&&v!==""&&k!=="is_quote")qInfo[k]=typeof v==="string"?toLat(v).trim():v})}
       if(out&&out.sheet_type)kinds.push(out.sheet_type==="glass"?"glass":"alu");
       (out&&out.flags||[]).forEach(t=>t&&flags.push(`ص${i+1}: ${t}`));
       if(out&&out.stated_total!=null&&N(out.stated_total)>0)totals.push({page:i+1,n:N(out.stated_total),txt:String(out.stated_total_text||"")});
     }
     const cNow=S.clients.find(x=>x._id===cid)||c;let pend=[...(cNow.pendingSite||[])];const readyRows=[],done=[];
-    rows.forEach(r=>{if(exReady(r)){readyRows.push(r);const k=pend.findIndex(p=>p.ref&&p.ref===r.ref);if(k>=0){done.push(r.ref);pend.splice(k,1)}}
+    rows.forEach(r=>{if(exReady(r)||N(r.price)>0){readyRows.push(r);const k=pend.findIndex(p=>p.ref&&p.ref===r.ref);if(k>=0){done.push(r.ref);pend.splice(k,1)}}
       else if(!pend.some(p=>p.ref&&p.ref===r.ref))pend.push({ref:r.ref,qty:r.qty,group:r.group,note:r.note,at:new Date().toISOString()})});
     const allRows=[...rows];rows.length=0;readyRows.forEach(r=>rows.push(r));
     const count=sum(rows,r=>r.qty);
     totals.forEach(t=>{const pc=sum(allRows.filter(r=>r.page===t.page),r=>r.qty);if(pc!==t.n)flags.unshift(`ص${t.page}: المكتوب في الكشف ${t.n} قطعة${t.txt?` («${t.txt}»)`:""} لكن المستخرج ${pc}. راجع الأسطر الناقصة أو الزائدة.`)});
     const kind=XK.st==="glass"?"glass":"alu";
     if(XK.st!=="glass"&&(glassHint||kinds.filter(k=>k==="glass").length>kinds.length/2))flags.unshift("يبدو أن هذا كشف زجاج. ارفعه في تبويب «مقاسات الزجاج» ليُضاف للزجاج.");
-    const res={rows,flags,count,kind,chat:(cc[XK.e]&&cc[XK.e].chat)||[],at:new Date().toISOString(),pages:pages.length};
+    const res={rows,flags,count,kind,chat:(cc[XK.e]&&cc[XK.e].chat)||[],at:new Date().toISOString(),pages:pages.length,...(Object.keys(qInfo).length||rows.some(r=>N(r.price)>0)?{quote:qInfo}:{})};
     S.ex[cid+XK.e]={busy:false};await write(cid,{[XK.e]:res,pendingSite:pend});
     {const cn=S.clients.find(x=>x._id===cid)||c;if(XK.st==="final"&&!(cn.alu||[]).length&&rows.length){await exApplyFinal({...cn,pendingSite:pend},res,XK,true);render();return}}
     toast(`استُخرج ${rows.length} سطر (${count} قطعة)${done.length?`. اكتملت مقاسات ${done.join("، ")} من الحصر السابق`:""}`);
@@ -2669,8 +2671,8 @@ async function act(el){
   if(a==="ex-apply"){
     const X=c[XK.e];if(!X||!X.rows.length){toast("لا توجد أسطر للإضافة");return}
     const bad=X.rows.find(r=>!r.ref&&exReady(r));if(bad){toast("أكمل الكود لكل الأسطر أولاً");return}
-    if(XK.st==="pre"){const add=X.rows.filter(exReady).map(r=>{const s=splitRef(r.ref);return{id:uid(),ref:s.ref,floor:s.floor,type:r.type||"sliding2",sys:r.sys||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:[r.note,r.pending?"بانتظار الاعتماد":""].filter(Boolean).join(" · ")}});
-      if(await write(c._id,{prelim:[...(c.prelim||[]),...add],[XK.e]:{...X,appliedAt:new Date().toISOString()}}))toast(`أُضيف ${add.length} بند إلى المقاسات الأولية`);return}
+    if(XK.st==="pre"){const add=X.rows.filter(r=>exReady(r)||N(r.price)>0).map(r=>{const s=splitRef(r.ref);return{id:uid(),ref:s.ref,floor:s.floor,type:exReady(r)?(r.type||"sliding2"):"other",sys:r.sys||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,note:[r.note,r.pending?"بانتظار الاعتماد":""].filter(Boolean).join(" · "),...(N(r.price)>0?{price:N(r.price),pricing:exReady(r)?(r.pricing||"m2"):"unit",ltotal:N(r.ltotal),ded:!!r.ded}:{})}});
+      if(await write(c._id,{prelim:[...(c.prelim||[]),...add],...(X.quote?{prelimQuote:X.quote}:{}),[XK.e]:{...X,appliedAt:new Date().toISOString()}}))toast(`أُضيف ${add.length} بند إلى المقاسات الأولية`);return}
     if(XK.st==="glass"||X.kind==="glass"){const add=X.rows.filter(exReady).map(r=>exGlassRow(c,r));
       if(await write(c._id,{glass:[...(c.glass||[]),...add],[XK.e]:{...X,appliedAt:new Date().toISOString()}}))toast(`أُضيف ${add.length} سطر إلى مقاسات الزجاج`);return}
     await exApplyFinal(c,X,XK);return;
@@ -2759,13 +2761,29 @@ async function act(el){
     if(await write(c._id,{alu:[...(c.alu||[]),...add]})){S.tab="meas";render();toast(`نُسخ ${add.length} بند إلى المقاسات النهائية. عدّل المقاسات حسب القياس النهائي ثم اعتمدها`)}return}
   if(a==="p-openq"&&c){if(c.quoteId)openQuote(c.quoteId);return}
   if(a==="p-quote"&&c){if(!db)return;const P=c.prelim||[];if(!P.length)return;
-    const mk=q=>P.map(r=>{const ty=KINDS[r.type]||r.type==="other"?r.type:"sliding2";const sy=defSys(q);return{id:uid(),ref:r.ref||"",floor:r.floor||"",type:ty,sys:sy,desc:r.note||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,pricing:ty==="other"?"lump":"m2",price:ty==="other"?0:defPrice(ty,sy),addon:defAddon(ty)}});
+    const priced=P.some(r=>N(r.price)>0);
+    const mk=q=>{const its=P.map(r=>{const ty=KINDS[r.type]||r.type==="other"?r.type:"sliding2";const sy=r.sys||sysFromText(r.note)||defSys(q);
+        if(priced){const own=N(r.price)>0;return{id:uid(),ref:r.ref||"",floor:r.floor||"",type:ty,sys:sy,desc:r.note||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,pricing:own?(r.pricing||"m2"):(ty==="other"?"lump":"m2"),price:own?N(r.price):(ty==="other"?0:defPrice(ty,sy)),addon:0,_ded:!!r.ded,_lt:N(r.ltotal)}}
+        return{id:uid(),ref:r.ref||"",floor:r.floor||"",type:ty,sys:sy,desc:r.note||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,pricing:ty==="other"?"lump":"m2",price:ty==="other"?0:defPrice(ty,sy),addon:defAddon(ty)}});
+      if(priced){/* deductions exactly as printed: only lines marked "deducted" lose area */
+        const base=x=>qRefKey(x.ref).replace(/[A-Z]$/,"");
+        its.forEach(it=>{if(it.type==="other")return;const lettered=/[A-Z]$/.test(qRefKey(it.ref));
+          if(!it._ded){it.noDed=true;return}
+          if(lettered){const sib=its.filter(x=>x!==it&&x.type!=="other"&&base(x)===base(it)&&/[A-Z]$/.test(qRefKey(x.ref))&&/door/.test(x.type));if(sib.length)it.dedRefs=sib.map(x=>x.ref);else it.noDed=true}});
+        const tmp={...q,items:its};its.forEach(it=>{it._ok=!it._lt||Math.abs(qLine(tmp,it).total-it._lt)<1});}
+      return its};
+    const finish=(q,its)=>{const bad=its.filter(it=>it._ok===false).map(it=>it.ref);its.forEach(it=>{delete it._ded;delete it._lt;delete it._ok});return bad};
+    const PQ=c.prelimQuote||{};
+    const qPatch=q=>{if(!priced)return{};const o={};if(N(PQ.discount)>0)o.discount=N(PQ.discount);if(PQ.quote_no)o.origNo=String(PQ.quote_no);
+      const cl={...q.client};if(PQ.attention)cl.attn=PQ.attention;if(PQ.project)cl.project=PQ.project;o.client=cl;
+      const tmp={...q,items:o.items||q.items,discount:o.discount||0};const t=qTotals(tmp);const want=N(PQ.net_before_vat);if(want>0&&Math.abs(t.net-want)>0&&Math.abs(t.net-want)<1)o.discount=r2((o.discount||0)+(t.net-want));
+      o.notes=[q.notes,PQ.quote_no?`منسوخ من عرض السعر المطبوع رقم ${PQ.quote_no}${PQ.date?" بتاريخ "+PQ.date:""}${want?` · الصافي قبل الضريبة ${money(want)}`:""}`:""].filter(Boolean).join("\n");return o};
     const ex=c.quoteId&&S.quotes.find(x=>x._id===c.quoteId);
     if(ex){if(ex.status==="معتمد"){toast("عرض السعر المرتبط معتمد، أنشئ مراجعة جديدة له من شاشة العرض",{kind:"warn"});openQuote(ex._id);return}
-      const n={...clone(ex),items:mk(ex)};delete n._id;try{await db.collection("quotes").doc(ex._id).update({items:n.items,updatedAt:new Date().toISOString()})}catch(e){handleWriteErr(e);return}S.quotes=S.quotes.map(x=>x._id===ex._id?{...x,items:n.items}:x);openQuote(ex._id);toast("تم تحديث بنود عرض السعر من المقاسات الأولية");return}
-    const q=newQuote();q.client={...q.client,name:c.name||"",phone:c.phone||"",project:c.project||"",location:c.location||q.client.location};q.items=mk(q);q.linkedClient=c._id;
+      const its=mk(ex);const bad=finish(ex,its);const qp=qPatch({...ex,items:its});const upd={items:its,...qp,updatedAt:new Date().toISOString()};try{await db.collection("quotes").doc(ex._id).update(upd)}catch(e){handleWriteErr(e);return}S.quotes=S.quotes.map(x=>x._id===ex._id?{...x,...upd}:x);openQuote(ex._id);toast(priced?(bad.length?`نُسخت البنود والأسعار. راجع البنود: ${bad.join("، ")} (المجموع يختلف عن المطبوع)`:"نُسخت البنود والأسعار من العرض المطبوع ومجاميعها مطابقة"):"تم تحديث بنود عرض السعر من المقاسات الأولية",{kind:bad.length?"warn":"ok"});return}
+    const q=newQuote();q.client={...q.client,name:c.name||"",phone:c.phone||"",project:c.project||"",location:c.location||q.client.location};const its=mk(q);const bad=finish(q,its);q.items=its;Object.assign(q,qPatch(q));q.linkedClient=c._id;
     const ref=db.collection("quotes").doc();try{await ref.set(q);S.everWrote=true}catch(e){handleWriteErr(e);return}
-    S.quotes=[...S.quotes,{...q,_id:ref.id}];await write(c._id,{quoteId:ref.id,quoteNo:q.no});openQuote(ref.id);toast(`أُنشئ عرض السعر ${q.no} من المقاسات الأولية. راجع الأسعار ثم نزّله`);return}
+    S.quotes=[...S.quotes,{...q,_id:ref.id}];await write(c._id,{quoteId:ref.id,quoteNo:q.no});openQuote(ref.id);toast(priced?(bad.length?`أُنشئ العرض ${q.no} بأسعار العرض المطبوع. راجع البنود: ${bad.join("، ")}`:`أُنشئ العرض ${q.no} بنفس بنود وأسعار العرض المطبوع، والمجاميع مطابقة`):`أُنشئ عرض السعر ${q.no} من المقاسات الأولية. راجع الأسعار ثم نزّله`,{kind:priced&&bad.length?"warn":"ok"});return}
   if(a==="g-fromcalc"&&c){const T=takeoff(c,S.cfg);const add=T.glass.filter(x=>x.src!=="manual").map(x=>({id:uid(),ref:x.ref,type:(c.colors?.glass?.type)||"",thick:(c.colors?.glass?.thickness)||"",color:(c.colors?.glass?.color)||"",w:x.w,h:x.h,qty:x.qty}));
     if(!add.length){toast("لا يوجد زجاج محسوب. تأكد من قوالب الحساب في المقاسات النهائية");return}
     if((c.glass||[]).length&&S.confirm!=="g-fromcalc"){S.confirm="g-fromcalc";toast(`سيُضاف ${add.length} لوح فوق المقاسات الحالية. اضغط مرة ثانية للتأكيد`,{kind:"warn"});clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null},5000);return}
