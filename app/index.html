@@ -314,6 +314,34 @@ button.armed-ok{background:var(--ok);border-color:var(--ok);color:#fff}
 .pl-gr{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pl-lang{width:auto}.pl-lang button{padding:6px 12px}
 .pl-sum{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+
+/* ---- desktop layout (set automatically from the screen: html[data-device]) ---- */
+html[data-device="desktop"] .wrap{max-width:1240px}
+html[data-device="desktop"] .tree-top{gap:12px}
+html[data-device="desktop"] .tg{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto auto;column-gap:12px;row-gap:3px;align-items:center;text-align:start;padding:12px 14px}
+html[data-device="desktop"] .tg-ic{grid-row:1 / span 2;width:44px;height:44px;border-radius:13px}html[data-device="desktop"] .tg-ic svg{width:23px;height:23px}
+html[data-device="desktop"] .tg-t{grid-column:2;align-self:end;font-size:.95rem}html[data-device="desktop"] .tg-s{grid-column:2;align-self:start}
+html[data-device="desktop"] .tg-bar{grid-column:1 / -1;width:100%;margin-top:6px}
+html[data-device="desktop"] .tree-branch{padding-top:22px}
+/* ---- purchase invoices as cards: everything of one invoice in one place ---- */
+.inv-filter{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.inv-filter button{border-radius:999px;padding:5px 12px;font-size:.8rem;background:var(--surface-2);border:1px solid var(--line);color:var(--muted)}
+.inv-filter button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.inv-list{display:grid;gap:8px}
+.inv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;padding:12px 14px;border:1px solid var(--line);border-inline-start:4px solid var(--cc,var(--line));border-radius:12px;background:var(--surface)}
+.inv-sup{font-weight:700;font-size:.98rem;color:var(--ink)}
+.inv-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.inv-meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--muted);margin-top:3px}
+.inv-meta b{color:var(--ink);font-weight:600}
+.inv-note{font-size:.82rem;color:var(--muted);margin-top:4px}
+.inv-side{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:6px}
+.inv-amt{font-size:1.15rem;font-weight:700;white-space:nowrap;color:var(--ink)}
+.inv-act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px}.inv-act button,.inv-act .btn{padding:4px 10px;font-size:.8rem}
+.inv-cat{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--cc) 14%,var(--surface));color:var(--cc)}
+.inv.editing{grid-template-columns:1fr;border-color:var(--accent)}
+.inv-edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.inv-total{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;margin-top:8px;border-radius:12px;background:var(--surface-2);font-weight:700}
+@media (max-width:520px){.inv{grid-template-columns:1fr}.inv-side{flex-direction:row;align-items:center}}
 </style>
 
 <div id="app"></div>
@@ -621,15 +649,26 @@ function tabMeas(c){
 }
 
 
+const BUY_CC={"ألمنيوم":"#1d5d78","زجاج":"#1c9cb5","إكسسوارات":"#8f6234","مواد تركيب":"#6b5b95","عمالة":"#2b7a4b","نقل":"#d9480f","أخرى":"#5d6b77"};
+function buyCards(c,list,k){const f=S.buyCat&&list.some(p=>p.category===S.buyCat)?S.buyCat:"";const shown=f?list.filter(p=>p.category===f):list;
+  const cats=BUY_CATS.filter(x=>list.some(p=>p.category===x));
+  const filt=cats.length>1?`<div class="inv-filter" role="group" aria-label="تصفية حسب البند"><button class="${f?"":"on"}" data-act="buy-cat" data-v="">الكل · <span class="num">${list.length}</span></button>${cats.map(x=>`<button class="${f===x?"on":""}" data-act="buy-cat" data-v="${esc(x)}">${esc(x)} · <span class="num">${money(sum(list.filter(p=>p.category===x),p=>p.amount))}</span></button>`).join("")}</div>`:"";
+  const card=p=>{const cc=BUY_CC[p.category]||"#5d6b77";if(S.editBuy===p.id)return buyEditCard(c,p,cc);
+    const file=p.fileId?`<button class="ghost" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||("فاتورة-"+(p.invoiceNo||p.id)))}">عرض الفاتورة</button>`:(S.canWrite&&S.assets?`<span class="btn upl">${S.busy["inv:"+p.id]?"…":"إرفاق الفاتورة"}<input type="file" data-inv="${esc(p.id)}" aria-label="إرفاق الفاتورة"></span>`:"");
+    return `<div class="inv" style="--cc:${cc}"><div><div class="inv-top"><span class="inv-sup">${esc(p.supplier||"بدون اسم مورد")}</span><span class="inv-cat">${esc(p.category||"")}</span></div>
+      <div class="inv-meta"><span>التاريخ <b class="num">${esc(p.date||"—")}</b></span>${p.invoiceNo?`<span>رقم الفاتورة <b class="num">${esc(p.invoiceNo)}</b></span>`:""}</div>${p.note?`<div class="inv-note">${esc(p.note)}</div>`:""}</div>
+      <div class="inv-side"><div class="inv-amt">${M(p.amount)}</div><div class="inv-act">${file}${S.canWrite?`<button class="ghost" data-act="buy-edit" data-id="${esc(p.id)}">تعديل</button>${del("buy:"+p.id)}`:""}</div></div></div>`};
+  return filt+`<div class="inv-list">${shown.map(card).join("")||`<p class="muted">لم تُسجّل مشتريات بعد.</p>`}</div>
+    <div class="inv-total"><span>${f?`إجمالي ${esc(f)}`:"إجمالي المشتريات"} <span class="small muted num">(${shown.length} فاتورة)</span></span><span>${M(f?sum(shown,p=>p.amount):k.cost)}</span></div>`}
+function buyEditCard(c,p,cc){const f=(k,l,t="text")=>`<label class="fld">${l}<input data-be="${k}" type="${t}" value="${esc(p[k]??"")}" ${t==="date"?'lang="en"':""}></label>`;
+  return `<div class="inv editing" style="--cc:${cc}"><div class="inv-edit">${f("date","التاريخ","date")}${f("supplier","المورد")}${f("invoiceNo","رقم الفاتورة")}<label class="fld">البند<select data-be="category">${BUY_CATS.map(x=>`<option ${x===p.category?"selected":""}>${esc(x)}</option>`).join("")}</select></label>${f("amount","المبلغ","number")}${f("note","ملاحظة")}</div>
+    <div class="toolbar" style="justify-content:flex-start">${p.fileId?`<button class="ghost" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||"فاتورة")}">عرض الملف</button><button class="ghost danger" data-act="buy-unfile" data-id="${esc(p.id)}">فصل الملف</button>`:""}<button class="primary" data-act="buy-save" data-id="${esc(p.id)}">حفظ</button><button class="ghost" data-act="buy-cancel">إلغاء</button></div></div>`}
 function tabBuy(c,k){
-  const fk="buy:"+c._id;const list=[...(c.purchases||[])].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const fk="buy:"+c._id;const list=[...(c.purchases||[])].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const byCat=BUY_CATS.map(cat=>[cat,sum(list.filter(p=>p.category===cat),p=>p.amount)]).filter(x=>x[1]>0);
   return `<div class="split">
   <div class="card"><h3>فواتير المشتريات</h3>
-    <div class="tablebox"><table><thead><tr><th>التاريخ</th><th>المورد</th><th>رقم الفاتورة</th><th>البند</th><th>المبلغ</th><th>الفاتورة</th><th></th></tr></thead><tbody>
-    ${list.map(p=>S.editBuy===p.id?buyEditRow(c,p):`<tr><td class="num">${esc(p.date)}</td><td>${esc(p.supplier||"")}</td><td class="num">${esc(p.invoiceNo||"")}</td><td>${esc(p.category||"")}${p.note?`<div class="small muted">${esc(p.note)}</div>`:""}</td><td>${M(p.amount)}</td>
-      <td>${p.fileId?`<button class="linkbtn" data-act="view" data-id="${esc(p.fileId)}" data-name="${esc(p.fileName||("فاتورة-"+(p.invoiceNo||p.id)))}">عرض الفاتورة</button>`:(S.canWrite&&S.assets?`<span class="btn upl" style="padding:3px 8px">${S.busy["inv:"+p.id]?"…":"إرفاق"}<input type="file" data-inv="${esc(p.id)}" aria-label="إرفاق الفاتورة"></span>`:"—")}</td><td>${S.canWrite?`<span class="toolbar" style="gap:4px;flex-wrap:nowrap"><button class="ghost" data-act="buy-edit" data-id="${esc(p.id)}">تعديل</button>${del("buy:"+p.id)}</span>`:""}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">لم تُسجّل مشتريات بعد.</td></tr>`}
-    </tbody><tfoot><tr><td colspan="4">إجمالي المشتريات</td><td colspan="3">${M(k.cost)}</td></tr></tfoot></table></div>
+    ${buyCards(c,list,k)}
     ${S.canWrite?`<div class="addrow">${inp(fk,"date","التاريخ",today(),"date")}${inp(fk,"supplier","المورد","")}${inp(fk,"invoiceNo","رقم الفاتورة","")}${sel(fk,"category","البند",BUY_CATS,"ألمنيوم")}${inp(fk,"amount","المبلغ شامل الضريبة","","number",'step="0.01" min="0" inputmode="decimal"')}${inp(fk,"note","ملاحظة","")}<button class="primary" data-act="add-buy">+ إضافة فاتورة</button></div>`:""}
   </div>
   <aside class="card"><h3>حساب الربح</h3>
@@ -1009,6 +1048,7 @@ async function plPdf(dates,mode){if(S.pdfBusy)return;const lang=plLang();S.pdfBu
     if(!w){try{await navigator.clipboard.writeText(text)}catch(e){}toast("نسخت نص الخطة. الصقه في واتساب وأرفق ملف PDF",{kind:"warn"})}else toast(ph?"حُفظ ملف PDF. أرفقه في محادثة شاهين اللي انفتحت":"حُفظ ملف PDF. أضف جوال شاهين من «العمال والمشرف» لفتح محادثته مباشرة",{kind:"info"});return}
   if(S.downloads)await S.downloads.save({filename:file.name,data:file}).catch(()=>{});else toast("التنزيل غير متاح هنا")}
 
+const setDevice=()=>{const mob=matchMedia("(max-width:760px)").matches||(matchMedia("(pointer:coarse)").matches&&matchMedia("(max-width:1024px)").matches);document.documentElement.dataset.device=mob?"mobile":"desktop"};setDevice();addEventListener("resize",setDevice);
 function render(){
   const a=document.activeElement;const aid=a&&a.id;let ss=null,se=null;try{ss=a.selectionStart;se=a.selectionEnd}catch(e){}
   const c=S.id?cur():null;
@@ -2568,6 +2608,7 @@ async function act(el){
     if(S.qid&&!S.id){await qSaveNow();S.qid=null;S.qd=null;if(S.qFrom){const f=S.qFrom;S.qFrom=null;go(f.id,f.tab);return}S.section="quotes";try{history.replaceState(null,"","#quotes")}catch(e){location.hash="quotes"}render();window.scrollTo(0,0);return}
     location.hash="";S.id=null;render();window.scrollTo(0,0);return}
   if(a.startsWith("pl-")){await planAct(a,el);return}
+  if(a==="buy-cat"){S.buyCat=el.dataset.v||"";render();return}
   if(a==="sec"){S.section=el.dataset.sec;try{history.replaceState(null,"",S.section==="quotes"?"#quotes":S.section==="plan"?"#plan":location.pathname)}catch(e){}render();return}
   if(a==="codes-pdf"){codesPdf();return}
   if(a==="q-new"){if(!db)return;const ref=db.collection("quotes").doc();const q=newQuote();try{await ref.set(q);S.everWrote=true}catch(e){handleWriteErr(e);return}S.section="quotes";S.quotes=[...S.quotes,{...q,_id:ref.id}];openQuote(ref.id);toast("أُنشئ العرض "+q.no);return}
@@ -2811,7 +2852,7 @@ async function act(el){
   if(a==="buy-edit"){S.editBuy=el.dataset.id;render();return}
   if(a==="buy-cancel"){S.editBuy=null;render();return}
   if(a==="buy-unfile"&&c){S.editBuy=el.dataset.id;await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,fileId:"",fileName:""}:r));toast("فُصل ملف الفاتورة، تقدر ترفق الملف الصحيح",{kind:"info"});return}
-  if(a==="buy-save"&&c){const tr=el.closest("tr");const v=k=>{const x=tr.querySelector(`[data-be="${k}"]`);return x?toLat(x.value).trim():""};
+  if(a==="buy-save"&&c){const tr=el.closest(".inv,tr");const v=k=>{const x=tr.querySelector(`[data-be="${k}"]`);return x?toLat(x.value).trim():""};
     const amt=N(v("amount"));if(!(amt>0)){toast("المبلغ يجب أن يكون أكبر من صفر");return}
     const upd={date:v("date")||today(),supplier:v("supplier"),invoiceNo:v("invoiceNo"),category:BUY_CATS.includes(v("category"))?v("category"):"أخرى",amount:amt,note:v("note")};
     if(await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,...upd}:r))){S.editBuy=null;render();toast("تم تعديل الفاتورة")}return}
