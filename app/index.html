@@ -357,6 +357,8 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .pl-bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden}.pl-bar i{display:block;height:100%;background:var(--accent)}
 .pl-op.done .pl-bar i{background:var(--ok)}.pl-op.done .pl-op-t span:first-child{color:var(--ok)}
 .pl-adj{position:absolute;bottom:4px;inset-inline-end:4px;padding:0 6px;font-size:.75rem;line-height:1.5}
+.pl-op-in{display:grid;grid-template-columns:1fr 1fr;gap:6px}.pl-op-in label{display:grid;gap:2px;font-size:.7rem;color:var(--muted)}.pl-op-in input{width:100%;padding:4px 6px;font-size:.88rem;font-weight:700}.pl-op-in input.sugg{font-style:italic;color:var(--muted);font-weight:500}
+.pl-ld{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pl-ld input{padding:3px 6px}
 </style>
 
 <div id="app"></div>
@@ -745,14 +747,64 @@ function plDone(c){const p=S.plan;const adj=(p.prodAdj||{})[c._id]||{};const d={
   p.tasks.forEach(t=>{if(t.clientId!==c._id||!(t.stage in d))return;const q=t.status==="done"?N(t.qty):t.status==="part"?N(t.doneQty):0;d[t.stage]+=q});return d}
 function plLine(){return S.clients.filter(c=>(c.alu||[]).length&&!["مكتمل","ملغي","عرض سعر"].includes(c.status)).map(c=>{const tot=plTotals(c),done=plDone(c);const rates={...PL_RATE_DEF,...(S.plan.rates||{})};
   const ops=PL_OPS.map(([k,l,u])=>{const T=tot[k],D=Math.min(done[k],T||done[k]),R=Math.max(0,T-done[k]);return{k,l,u,T,D,R,mins:R*N(rates[k])}});const mins=sum(ops,o=>o.mins);return{c,ops,mins}}).filter(x=>x.ops.some(o=>o.T>0))}
-function plLineCard(){const L=plLine();if(!L.length)return"";const W_=S.canWrite;const nW=Math.max(1,S.plan.workers.filter(w=>w.active!==false).length);const hrs=m=>m/60;
-  const totM=sum(L,x=>x.mins);
+/* ---- supervisor sheet: remaining work + today's target + loading day ---- */
+function plTgtSVGs(logo){const p=S.plan;const co=CO();const lang=plLang();const ar=lang==="ar";const X1=30,X2=565,W=X2-X1;const d=S.plDate||today();const dd=plD(d);const LD=p.loadDate||{};
+  const LN=plLine().filter(x=>x.ops.some(o=>o.R>0));const OPEN={cut:"Cutting",corner:"Corner cut & punch",mill:"Routing & handles",asm:"Assembly",acc:"Accessories"};const UEN={cut:"pcs",corner:"corners",mill:"sashes",asm:"windows",acc:"windows"};
+  const blocks=LN.map(x=>{const ops=x.ops.filter(o=>o.R>0);return{...x,ops,h:44+18+ops.length*20}});
+  const pages=[];let cur=[],hh=0;const LIM=560;blocks.forEach(bk=>{if(hh+bk.h>LIM&&cur.length){pages.push(cur);cur=[];hh=0}cur.push(bk);hh+=bk.h+10});pages.push(cur);
+  const t=(x,y,str,o={})=>T(x,y,str,o);
+  return pages.map((bl,pi)=>{let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#fff"/><rect x="0" y="0" width="595" height="6" fill="${QC.teal}"/><rect x="0" y="6" width="595" height="2" fill="${QC.bronze}"/>`;
+    if(logo)s+=`<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${ar?X2-44:X1}" y="16" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`;
+    s+=t(ar?X2-(logo?52:0):X2,38,co.nameAr,{size:12,anchor:"end",weight:700})+t(ar?X1:X1+(logo?52:0),38,co.nameEn,{size:10.5,weight:700});
+    s+=L(X1,66,X2,66,{stroke:QC.line,sw:.8});
+    s+=ar?t(X2,94,"المتبقي في خط الإنتاج وهدف اليوم",{size:17,anchor:"end",weight:700,fill:QC.teal}):t(X1,94,"REMAINING WORK & TODAY'S TARGET",{size:16,weight:700,fill:QC.teal});
+    let y=106;s+=`<rect x="${X1}" y="${y}" width="${W}" height="36" rx="6" fill="${QC.soft}"/>`;
+    const info=ar?[["التاريخ",d],["اليوم",PL_DAYS_AR[dd.getDay()]],["المشرف",p.supervisor.name],["صفحة",`${pi+1}/${pages.length}`]]:[["Date",d],["Day",PL_DAYS_EN[dd.getDay()]],["Supervisor",p.supervisor.nameEn||p.supervisor.name],["Page",`${pi+1}/${pages.length}`]];
+    info.forEach((r,i)=>{const x=ar?X2-10-i*W/4:X1+10+i*W/4;s+=t(x,y+14,r[0],{size:7.5,anchor:ar?"end":"start",fill:QC.muted})+t(x,y+28,r[1],{size:10,anchor:ar?"end":"start",weight:700})});
+    y+=50;
+    const C=ar?[["العملية",170],["الإجمالي",70],["المنجز",70],["الباقي",75],["هدف اليوم",80],["تم اليوم",70]]:[["Work",170],["Total",70],["Done",70],["Left",75],["Today's target",80],["Done today",70]];
+    bl.forEach(bk=>{const c=bk.c;const ld=LD[c._id];const nm=ar?clientTitle(c):(()=>{const e=plProjEn(c);return [e.nm,e.pj].filter(Boolean).join(" - ")})();
+      s+=`<rect x="${X1}" y="${y}" width="${W}" height="24" rx="5" fill="${QC.teal}"/>`+t(ar?X2-8:X1+8,y+16,nm,{size:10,anchor:ar?"end":"start",weight:700,fill:"#fff"})+t(ar?X1+8:X2-8,y+16,(c.fileNo||"")+(ld?(ar?`   ·   يوم التحميل ${ld} (${ld<d?"فات":plWorkdays(d,ld)+" يوم عمل"})`:`   ·   LOADING ${ld} (${ld<d?"passed":plWorkdays(d,ld)+" work days"})`):""),{size:8.5,anchor:ar?"start":"end",fill:"#fff",weight:600});y+=24;
+      let x=ar?X2:X1;const cx=C.map(([l,w])=>{const r={l,w,x0:ar?x-w:x};x+=ar?-w:w;return r});
+      s+=`<rect x="${X1}" y="${y}" width="${W}" height="16" fill="${QC.soft}"/>`;cx.forEach(k=>s+=t(k.x0+k.w/2,y+11,k.l,{size:7.8,anchor:"middle",weight:700}));y+=16;
+      bk.ops.forEach((o,j)=>{const tg=plTgt(c._id,o.k,o.R,ld);const v=[ar?o.l:OPEN[o.k],String(o.T),String(o.D),String(o.R),tg.v>0?String(Math.min(tg.v,o.R)):"—",""];
+        s+=L(X1,y+20,X2,y+20,{stroke:QC.line,sw:.5});
+        cx.forEach((k,i)=>{if(i===0)s+=t(ar?k.x0+k.w-6:k.x0+6,y+14,v[0]+"  ",{size:9,anchor:ar?"end":"start",weight:600})+t(ar?k.x0+6:k.x0+k.w-6,y+14,ar?o.u:UEN[o.k],{size:7,anchor:ar?"start":"end",fill:QC.muted});
+          else if(i===5)s+=`<rect x="${sx(k.x0+k.w/2-14)}" y="${sx(y+3)}" width="28" height="14" rx="2" fill="#fff" stroke="#333" stroke-width=".7"/>`;
+          else s+=t(k.x0+k.w/2,y+14,v[i],{size:i===4?11:9,anchor:"middle",weight:i>=3?700:400,fill:i===4?QC.teal:i===3?"#c05621":"#222"})});y+=20});
+      y+=14});
+    if(!bl.length){s+=t(297,y+20,ar?"لا يوجد متبقي":"Nothing left",{size:11,anchor:"middle",fill:QC.muted})}
+    y=Math.max(y+10,720);s+=t(ar?X2:X1,y,ar?"توقيع المشرف: ................................":"Supervisor sign: ................................",{size:8.5,anchor:ar?"end":"start"})+t(ar?X1:X2,y,ar?"الإدارة: ................................":"Management: ................................",{size:8.5,anchor:ar?"start":"end"});
+    let fy=764;s+=L(X1,fy-11,X2,fy-11,{stroke:QC.line,sw:.5});
+    if(ar){PL_RULES.ar.forEach(l=>{s+=t(297,fy,l,{size:6.6,anchor:"middle",fill:"#333"});fy+=9});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10})}
+    else{PL_RULES.en.forEach(l=>{s+=t(297,fy,l,{size:6.8,anchor:"middle",fill:"#222",weight:600});fy+=9.5});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10});PL_RULES.ar.forEach(l=>{s+=t(297,fy,l,{size:6.4,anchor:"middle",fill:"#333"});fy+=9})}
+    return s+"</svg>"})}
+async function plTgtPdf(mode){if(S.pdfBusy)return;const d=S.plDate||today();const ar=plLang()==="ar";S.pdfBusy=true;render();let file=null;
+  try{if(!ar){try{await plTranslate([],plLine().map(x=>x.c._id))}catch(e){}}const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});const pages=plTgtSVGs(logo);
+    for(let i=0;i<pages.length;i++){if(i)pdf.addPage("a4","portrait");pdf.addImage(await svgToJpeg(pages[i],3.5,595,842),"JPEG",0,0,210,297)}
+    file=new File([pdf.output("blob")],(ar?`المتبقي-وهدف-اليوم-${d}`:`Remaining-and-Target-${d}`)+".pdf",{type:"application/pdf"})}catch(e){toast("تعذّر إنشاء ملف PDF")}
+  S.pdfBusy=false;render();if(!file)return;
+  if(mode==="share"){const L=plLine().filter(x=>x.ops.some(o=>o.R>0));const LD=S.plan.loadDate||{};
+    const text=`المتبقي وهدف اليوم - ${PL_DAYS_AR[plD(d).getDay()]} ${d}\n`+L.map(({c,ops})=>`• ${clientTitle(c)}${LD[c._id]?` (التحميل ${LD[c._id]})`:""}\n`+ops.filter(o=>o.R>0).map(o=>{const v=Math.min(plTgt(c._id,o.k,o.R,LD[c._id]).v,o.R);return `   ${o.l}: باقي ${o.R} ${o.u}${v>0?` · هدف اليوم ${v}`:""}`}).join("\n")).join("\n");
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"المتبقي وهدف اليوم "+d,text});return}}catch(e){if(e&&e.name==="AbortError")return}
+    if(S.downloads){try{await S.downloads.save({filename:file.name,data:file})}catch(e){}}
+    const ph=waPhone(S.plan.supervisor.phone||"");const w=window.open(`https://wa.me/${ph}?text=${encodeURIComponent(text+"\n\n(ملف PDF مرفق)")}`,"_blank","noopener");if(!w){try{await navigator.clipboard.writeText(text)}catch(e){}toast("نسخت النص. الصقه في واتساب وأرفق ملف PDF",{kind:"warn"})}return}
+  if(S.downloads)await S.downloads.save({filename:file.name,data:file}).catch(()=>{});else toast("التنزيل غير متاح هنا")}
+const plWorkdays=(from,to)=>{if(!to||to<=from)return 1;let n=0,d=from;while(d<to&&n<400){if(plD(d).getDay()!==5)n++;d=plAdd(d,1)}return Math.max(1,n)};
+function plTgt(cid,op,R,ld){const d=S.plDate||today();const t=((S.plan.targets||{})[d]||{})[cid]||{};if(t[op]!=null&&t[op]!=="")return{v:N(t[op]),set:true};if(!ld||!R)return{v:0,set:false};return{v:Math.ceil(R/plWorkdays(d,ld)),set:false}}
+function plLineCard(){const L=plLine();if(!L.length)return"";const W_=S.canWrite;const nW=Math.max(1,S.plan.workers.filter(w=>w.active!==false).length);const hrs=m=>m/60;const d=S.plDate||today();const LD=S.plan.loadDate||{};
+  const totM=sum(L,x=>x.mins);const dis=W_?"":"disabled";
   const fmtH=m=>{const h=hrs(m);return h>=10?Math.round(h)+" ساعة":h.toFixed(1)+" ساعة"};const days=m=>(hrs(m)/(8*nW));
-  return `<div class="card"><div class="pl-head"><div><h3 style="margin:0">الباقي في خط الإنتاج</h3><div class="small muted">محسوب من قائمة القص والمقاسات النهائية لكل عميل، وينقص تلقائياً مع كل مهمة تحطها «تم» أو «جزئي» في الخطة اليومية.</div></div>
+  return `<div class="card"><div class="pl-head"><div><h3 style="margin:0">الباقي في خط الإنتاج</h3><div class="small muted">محسوب من قائمة القص والمقاسات النهائية، وينقص مع كل مهمة «تم» أو «جزئي». تقدر تعدّل الباقي مباشرة، وتحدد هدف يوم <b>${PL_DAYS_AR[plD(d).getDay()]} <span class="num">${d}</span></b> ويوم التحميل لكل عميل.</div></div>
     <div class="pl-lt"><span>إجمالي الوقت الباقي</span><b>${fmtH(totM)}</b><span class="small muted">≈ <span class="num">${days(totM).toFixed(1)}</span> يوم عمل بـ <span class="num">${nW}</span> عمال</span></div></div>
-    <div class="pl-line">${L.map(({c,ops,mins})=>`<div class="pl-cl"><div class="pl-cl-h"><div><b>${esc(clientTitle(c))}</b> <span class="small muted num">${esc(c.fileNo||"")}</span></div><span class="small"><b>${fmtH(mins)}</b> <span class="muted">≈ <span class="num">${days(mins).toFixed(1)}</span> يوم</span></span></div>
-      <div class="pl-ops">${ops.map(o=>{const pct=o.T?Math.round(o.D/o.T*100):0;return `<div class="pl-op ${o.R===0&&o.T?"done":""}"><div class="pl-op-t"><span>${esc(o.l)}</span><span class="small muted">${o.R===0&&o.T?"✓ خلص":`باقي <b class="num">${o.R}</b> ${o.u}`}</span></div><div class="pl-bar"><i style="width:${pct}%"></i></div><div class="small muted"><span class="num">${o.D}</span> من <span class="num">${o.T}</span>${o.R?` · ${fmtH(o.mins)}`:""}</div>${W_?`<button class="ghost small pl-adj" data-act="pl-adj" data-id="${esc(c._id)}" data-op="${o.k}" title="تعديل المنجز سابقاً (قبل الخطة)">±</button>`:""}</div>`}).join("")}</div></div>`).join("")}</div>
-    <details class="small" ${S.plRates?"open":""} data-plrates="1"><summary class="muted">الوقت المعتمد لكل عملية (دقيقة لكل وحدة)</summary><div class="addrow">${PL_OPS.map(([k,l,u])=>`<label class="fld">${l} <span class="muted">/ ${u}</span><input type="number" data-plrate="${k}" value="${esc(N(((S.plan.rates||{})[k])??PL_RATE_DEF[k]))}" ${W_?"":"disabled"}></label>`).join("")}</div><p class="muted" style="margin:0">التجميع يأخذ الوقت الأطول. عدّل الأرقام حسب الواقع في المصنع، وأيام العمل محسوبة على 8 ساعات لكل عامل على رأس العمل.</p></details></div>`}
+    <div class="toolbar" style="justify-content:flex-start;margin-top:8px"><button class="primary" data-act="pl-tpdf" ${S.pdfBusy?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة المتبقي وهدف اليوم للمشرف"}</button><button data-act="pl-tshare" ${S.pdfBusy?"disabled":""}>إرسال لشاهين واتساب</button>${W_?`<button class="ghost" data-act="pl-t2tasks">إضافة أهداف اليوم كمهام في الخطة</button>`:""}<span class="small muted">لغة الورقة: ${plLang()==="ar"?"عربي":"English"} (من زر اللغة تحت)</span></div>
+    <div class="pl-line">${L.map(({c,ops,mins})=>{const ld=LD[c._id]||"";const left=ld?plWorkdays(d,ld):null;return `<div class="pl-cl"><div class="pl-cl-h"><div><b>${esc(clientTitle(c))}</b> <span class="small muted num">${esc(c.fileNo||"")}</span></div>
+      <label class="pl-ld small">يوم التحميل <input type="date" data-plload="${esc(c._id)}" value="${esc(ld)}" ${dis}>${ld?`<span class="chip ${left<=2?"low":""}"><span class="num">${ld<d?"فات":left}</span>${ld<d?"":" يوم عمل"}</span>`:""}</label>
+      <span class="small"><b>${fmtH(mins)}</b> <span class="muted">≈ <span class="num">${days(mins).toFixed(1)}</span> يوم</span></span></div>
+      <div class="pl-ops">${ops.map(o=>{const pct=o.T?Math.round(o.D/o.T*100):0;const tg=plTgt(c._id,o.k,o.R,ld);return `<div class="pl-op ${o.R===0&&o.T?"done":""}"><div class="pl-op-t"><span>${esc(o.l)}</span><span class="small muted">${o.R===0&&o.T?"✓ خلص":`<span class="num">${o.D}</span>/<span class="num">${o.T}</span>`}</span></div><div class="pl-bar"><i style="width:${pct}%"></i></div>
+        <div class="pl-op-in"><label>الباقي <input type="number" data-plrem="${esc(c._id)}|${o.k}" value="${o.R}" ${dis}></label><label>هدف اليوم <input type="number" class="${tg.set?"":"sugg"}" data-pltgt="${esc(c._id)}|${o.k}" value="${o.R&&(tg.set||tg.v)?tg.v:""}" placeholder="${ld?"":"—"}" ${dis} title="${tg.set?"هدف محدد يدوياً":ld?"مقترح: الباقي ÷ أيام العمل حتى التحميل":"حدد يوم التحميل ليُقترح الهدف، أو اكتبه"}"></label></div>
+        <div class="small muted">${esc(o.u)}${o.R?` · ${fmtH(o.mins)}`:""}</div></div>`}).join("")}</div></div>`}).join("")}</div>
+    <details class="small" ${S.plRates?"open":""} data-plrates="1"><summary class="muted">الوقت المعتمد لكل عملية (دقيقة لكل وحدة)</summary><div class="addrow">${PL_OPS.map(([k,l,u])=>`<label class="fld">${l} <span class="muted">/ ${u}</span><input type="number" data-plrate="${k}" value="${esc(N(((S.plan.rates||{})[k])??PL_RATE_DEF[k]))}" ${dis}></label>`).join("")}</div><p class="muted" style="margin:0">التجميع يأخذ الوقت الأطول. عدّل الأرقام حسب الواقع، وأيام العمل محسوبة على 8 ساعات لكل عامل على رأس العمل. هدف اليوم المقترح (بخط مائل) = الباقي ÷ أيام العمل حتى يوم التحميل، وتقدر تغيّره.</p></details></div>`}
 
 const PL_ST={plan:["مخطط",""],done:["تم","ok"],part:["جزئي","mid"],late:["متأخر","low"]};
 const PL_REASONS=["تقاعس عن العمل","كثرة الكلام وترك العمل","التأخر عن الدوام","استخدام الجوال أثناء العمل","سوء جودة العمل","تأخر عن تسليم الإنتاج","أخرى"];
@@ -869,6 +921,13 @@ function plTeamCard(){const p=S.plan;const W_=S.canWrite;
 const plLang=()=>S.plan.sheetLang==="ar"?"ar":"en";
 async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
   if(a==="pl-lang"){const v=el.dataset.v==="ar"?"ar":"en";if(S.canWrite&&db)await plSave(q=>{q.sheetLang=v});else{S.plan.sheetLang=v;render()}return}
+  if(a==="pl-tpdf"){plTgtPdf("save");return}
+  if(a==="pl-tshare"){plTgtPdf("share");return}
+  if(a==="pl-t2tasks"){const d=S.plDate||today();const L=plLine();const LD=p.loadDate||{};let n=0;
+    await plSave(q=>{let ord=Math.max(0,...q.tasks.filter(t=>t.date===d).map(t=>t.order||0));L.forEach(({c,ops})=>ops.forEach(o=>{const tg=plTgt(c._id,o.k,o.R,LD[c._id]);if(!(o.R>0&&tg.v>0))return;
+      if(q.tasks.some(t=>t.date===d&&t.clientId===c._id&&t.stage===o.k&&t.fromTarget))return;
+      q.tasks.push({id:uid(),date:d,clientId:c._id,stage:o.k,items:`${o.l}: ${Math.min(tg.v,o.R)} ${o.u} من الباقي ${o.R}`,qty:Math.min(tg.v,o.R),workers:[],status:"plan",order:++ord,fromTarget:true,at:new Date().toISOString()});n++}))});
+    toast(n?`أُضيفت ${n} مهمة ليوم ${d}. وزّع العمال عليها`:"لا توجد أهداف جديدة لإضافتها (أو أُضيفت من قبل)",{kind:n?"ok":"info"});return}
   if(a==="pl-fillrem"){S.plNew.qty=el.dataset.n;render();return}
   if(a==="pl-adj"){const cid=el.dataset.id,op=el.dataset.op;const cur0=N(((p.prodAdj||{})[cid]||{})[op]);const o=PL_OPS.find(x=>x[0]===op);
     const v=prompt(`كم ${o[2]} من «${o[1]}» انتهى قبل ما تبدأ الخطة (أو تصحيح)؟\nيُضاف للمنجز من المهام اليومية.`,String(cur0));if(v==null)return;const n=N(toLat(v));
@@ -906,6 +965,11 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
 }
 async function planChange(el){
   if(el.dataset.pln!=null){const f=el.dataset.pln;S.plNew[f]=f==="qty"?toLat(el.value):el.value;if(f==="clientId"||f==="stage")render();return}
+  if(el.dataset.plrem!=null){const [cid,op]=el.dataset.plrem.split("|");const x=plLine().find(y=>y.c._id===cid);const o=x&&x.ops.find(q=>q.k===op);if(!o)return;const nv=Math.max(0,Math.min(o.T,N(toLat(el.value))));
+    await plSave(q=>{q.prodAdj=q.prodAdj||{};const cur0=N(((q.prodAdj[cid]||{})[op]));q.prodAdj[cid]={...(q.prodAdj[cid]||{}),[op]:cur0+(o.R-nv)}},`الباقي من «${o.l}» صار ${nv} ${o.u}`);return}
+  if(el.dataset.pltgt!=null){const [cid,op]=el.dataset.pltgt.split("|");const v=toLat(el.value).trim();const d=S.plDate||today();
+    await plSave(q=>{q.targets=q.targets||{};const D=q.targets[d]=q.targets[d]||{};D[cid]={...(D[cid]||{}),[op]:v===""?"":Math.max(0,N(v))}});return}
+  if(el.dataset.plload!=null){const cid=el.dataset.plload,v=el.value;await plSave(q=>{q.loadDate={...(q.loadDate||{}),[cid]:v}},v?`يوم التحميل: ${v}`:"أُلغي يوم التحميل");return}
   if(el.dataset.plrate!=null){const k=el.dataset.plrate,v=Math.max(0,N(toLat(el.value)));S.plRates=true;await plSave(q=>{q.rates={...(q.rates||{}),[k]:v}});return}
   if(el.dataset.plw!=null){S.plW[el.dataset.plw]=el.value;return}
   if(el.dataset.plsup!=null){const f=el.dataset.plsup,v=toLat(el.value).trim();await plSave(q=>{q.supervisor[f]=v});return}
@@ -926,9 +990,9 @@ const plProjEn=c=>{const pe=(S.plan.projEn||{})[c._id];const nm=c.nameEn||(pe&&p
 const plItemsEn=t=>t.itemsEn&&t.itemsSrc===t.items?t.itemsEn:(hasAr(t.items)?(t.itemsEn||t.items):t.items||"");
 const plNoteEn=t=>t.noteEn&&t.noteSrc===t.note?t.noteEn:(hasAr(t.note)?(t.noteEn||t.note):t.note||"");
 /* translate Arabic text of the tasks to simple English once (Claude), saved in the plan so it can be edited */
-async function plTranslate(dates){if(!S.sample)return;const p=S.plan;const ts=p.tasks.filter(t=>dates.includes(t.date));const req=[];
+async function plTranslate(dates,extra=[]){if(!S.sample)return;const p=S.plan;const ts=p.tasks.filter(t=>dates.includes(t.date));const req=[];
   ts.forEach(t=>{if(hasAr(t.items)&&!(t.itemsEn&&t.itemsSrc===t.items))req.push({k:"i:"+t.id,text:t.items});if(hasAr(t.note)&&!(t.noteEn&&t.noteSrc===t.note))req.push({k:"n:"+t.id,text:t.note})});
-  [...new Set(ts.map(t=>t.clientId).filter(Boolean))].forEach(id=>{const c=plClient(id);if(!c)return;const pe=(p.projEn||{})[id]||{};if(!c.nameEn&&hasAr(c.name)&&!pe.name)req.push({k:"pn:"+id,text:c.name,name:true});if(c.project&&hasAr(c.project)&&!pe.project)req.push({k:"pp:"+id,text:c.project})});
+  [...new Set([...ts.map(t=>t.clientId),...extra].filter(Boolean))].forEach(id=>{const c=plClient(id);if(!c)return;const pe=(p.projEn||{})[id]||{};if(!c.nameEn&&hasAr(c.name)&&!pe.name)req.push({k:"pn:"+id,text:c.name,name:true});if(c.project&&hasAr(c.project)&&!pe.project)req.push({k:"pp:"+id,text:c.project})});
   if(!req.length)return;
   const out=await S.sample.json(`Translate these Arabic texts from an aluminium & glass factory (Riyadh) into VERY SIMPLE English for Bangladeshi factory workers with basic English.
 Rules: short words, no long sentences. Use common words: Cut, Assemble, Fix glass, Window, Door, Sliding, Fixed, Awning (top-hung), Hinged, Frame, Sash, Fly screen, Curtain wall, Pack, Load, Floor (Ground floor, First floor). Keep codes and numbers exactly (W1-W10, 2026-1041). Person and company names: write them in English letters (transliterate), e.g. لبنى حسين = Lubna Hussein, شركة = Co.
@@ -3075,7 +3139,7 @@ document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.da
 })();
 document.addEventListener("change",async e=>{
   const el=e.target;onField(e);
-  if(el.dataset&&(el.dataset.plrate!=null||el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
+  if(el.dataset&&(el.dataset.plrem!=null||el.dataset.pltgt!=null||el.dataset.plload!=null||el.dataset.plrate!=null||el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
   if(el.dataset.sh&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.sh.lastIndexOf("|");const id=el.dataset.sh.slice(0,i),f=el.dataset.sh.slice(i+1);let v=el.value;if(["w","h","qty","rev","fixedH"].includes(f))v=N(v);
     await shopMutate(c,l=>l.map(it=>{if(it.id!==id)return it;const n={...it,[f]:v};if(f==="kind"&&KINDS[v])n.recipe=KINDS[v][2];return n}));return}
   if(el.dataset.ex&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.ex.lastIndexOf("|");await exEdit(c,el.dataset.ex.slice(0,i),el.dataset.ex.slice(i+1),el.value);return}
