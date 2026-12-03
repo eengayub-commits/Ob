@@ -808,12 +808,14 @@ function plAddBox(){const inLine=new Set(plLine().map(x=>x.c._id));const LDd=S.p
   const g=k=>cand.filter(c=>plSrc(c)===k||(k==="manual"&&plSrc(c)==="manual"));
   const pk=S.plPick||{};const c=pk.id&&S.clients.find(x=>x._id===pk.id);
   const opt=(l,arr)=>arr.length?`<optgroup label="${l}">${arr.map(x=>`<option value="${esc(x._id)}" ${x._id===pk.id?"selected":""}>${esc((x.fileNo?x.fileNo+" · ":"")+clientTitle(x))}${LDd[x._id]?" (محمّل)":""}</option>`).join("")}</optgroup>`:"";
-  let body="";if(c){const has=(c.alu||[]).length,pre=(c.prelim||[]).filter(r=>N(r.w)>0&&N(r.h)>0).length;const qq=!has&&!pre&&plQuoteOf(c);
-    if(qq){const n=sum((qq.items||[]).filter(it=>it.type!=="other"&&N(it.w)>0&&N(it.h)>0),it=>N(it.qty)||1);body=`<div class="pl-pick-i"><span class="chip mid">تقديري</span> بنحسب الكميات من عرض السعر ${esc(qq.no||"")} (<span class="num">${n}</span> شباك وباب بمقاساتها). مو بالضبط، بس يعطيك صورة عن الكميات، وأول ما ترفع المقاسات النهائية تتحدّث لحالها.</div>`}
-    else if(has)body=`<div class="pl-pick-i"><span class="chip ok">جاهز</span> عنده مقاسات نهائية (<span class="num">${(c.alu||[]).length}</span> بند)، والكميات تنحسب بالضبط من قائمة القص.</div>`;
-    else if(pre)body=`<div class="pl-pick-i"><span class="chip mid">تقديري</span> ما عنده مقاسات نهائية، بنحسب الكميات من المقاسات الأولية (<span class="num">${pre}</span> بند). أول ما ترفع النهائية تتحدّث الكميات تلقائياً.</div>`;
-    else body=`<div class="pl-pick-i"><span class="chip low">يدوي</span> ما عنده مقاسات. اكتب العدد ونحسب الباقي تقديرياً، وتقدر تعدّل أي رقم بعدين.</div>
-      <div class="pl-pick-m"><label class="fld">عدد الشبابيك والأبواب<input type="number" id="plp-w" value="${esc(pk.w||"")}" placeholder="مثال: 20"></label><label class="fld">عدد الدرف المتحركة<input type="number" id="plp-s" value="${esc(pk.s||"")}" placeholder="تلقائي: ×2"></label></div>`;}
+  let body="";if(c){const avail=["final","pre","quote","manual"].filter(k=>plHasSrc(c,k));const def=avail[0];const src=avail.includes(pk.src)?pk.src:def;
+    const qq=plQuoteOf(c);const info={final:`الكميات بالضبط من قائمة القص (<span class="num">${(c.alu||[]).length}</span> بند مقاسات نهائية).`,
+      pre:`تقديري من المقاسات الأولية (<span class="num">${(c.prelim||[]).filter(r=>N(r.w)>0&&N(r.h)>0).length}</span> بند). أول ما ترفع النهائية تقدر تحوّل لها.`,
+      quote:qq?`تقديري من عرض السعر ${esc(qq.no||"")} (<span class="num">${sum((qq.items||[]).filter(it=>it.type!=="other"&&N(it.w)>0&&N(it.h)>0),it=>N(it.qty)||1)}</span> شباك وباب بمقاساتها). مو بالضبط، بس يعطيك صورة عن الكميات.`:"",
+      manual:"تكتب عدد الشبابيك ونحسب الباقي تقديرياً، وتعدّل أي رقم بعدين من خانة «الإجمالي»."};
+    body=`<label class="fld">مصدر الكميات<select data-plpicksrc="1">${avail.map(k=>`<option value="${k}" ${k===src?"selected":""}>${PL_SRC_L[k]}${k===def&&avail.length>1?" (الأدق)":""}</option>`).join("")}</select></label>
+      <div class="pl-pick-i"><span class="chip ${src==="final"?"ok":src==="manual"?"low":"mid"}">${PL_SRC_L[src]}</span> ${info[src]}</div>
+      ${src==="manual"?`<div class="pl-pick-m"><label class="fld">عدد الشبابيك والأبواب<input type="number" id="plp-w" value="${esc(pk.w||"")}" placeholder="مثال: 20"></label><label class="fld">عدد الدرف المتحركة<input type="number" id="plp-s" value="${esc(pk.s||"")}" placeholder="تلقائي: ×2"></label></div>`:""}`}
   return `<details class="pl-addp" ${S.plAddOpen?"open":""} data-pladdp="1"><summary><b>+ إضافة مشروع لخط الإنتاج</b> <span class="small muted">أي مشروع، حتى لو ما عنده مقاسات نهائية</span></summary>
     <div class="pl-pick"><label class="fld">المشروع<select data-plpick="1"><option value="">اختر…</option>${opt("عنده مقاسات نهائية",g("final"))}${opt("عنده مقاسات أولية",g("pre"))}${opt("عنده عرض سعر",g("quote"))}${opt("بدون مقاسات ولا عرض سعر",g("manual"))}</select></label>${body}
     ${c?`<div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="pl-addline">إضافة لخط الإنتاج</button></div>`:""}</div></details>`}
@@ -956,9 +958,9 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
       if(q.tasks.some(t=>t.date===d&&t.clientId===c._id&&t.stage===o.k&&t.fromTarget))return;
       q.tasks.push({id:uid(),date:d,clientId:c._id,stage:o.k,items:`${o.l}: ${Math.min(tg.v,o.R)} ${o.u} من الباقي ${o.R}`,qty:Math.min(tg.v,o.R),workers:[],status:"plan",order:++ord,fromTarget:true,at:new Date().toISOString()});n++}))});
     toast(n?`أُضيفت ${n} مهمة ليوم ${d}. وزّع العمال عليها`:"لا توجد أهداف جديدة لإضافتها (أو أُضيفت من قبل)",{kind:n?"ok":"info"});return}
-  if(a==="pl-addline"){const pk=S.plPick||{};const c=plClient(pk.id);if(!c)return;const has=(c.alu||[]).length,pre=(c.prelim||[]).some(r=>N(r.w)>0&&N(r.h)>0);
-    const qq=!has&&!pre&&plQuoteOf(c);let entry={src:has?"final":pre?"pre":qq?"quote":"manual",at:new Date().toISOString()};
-    if(!has&&!pre&&!qq){const w=Math.round(N(toLat((document.getElementById("plp-w")||{}).value||"")));if(!(w>0)){toast("اكتب عدد الشبابيك والأبواب");return}const sv=Math.round(N(toLat((document.getElementById("plp-s")||{}).value||"")))||w*2;
+  if(a==="pl-addline"){const pk=S.plPick||{};const c=plClient(pk.id);if(!c)return;const avail=["final","pre","quote","manual"].filter(k=>plHasSrc(c,k));const src=avail.includes(pk.src)?pk.src:avail[0];
+    let entry={src,lock:src!==avail[0],at:new Date().toISOString()};
+    if(src==="manual"){const w=Math.round(N(toLat((document.getElementById("plp-w")||{}).value||"")));if(!(w>0)){toast("اكتب عدد الشبابيك والأبواب");return}const sv=Math.round(N(toLat((document.getElementById("plp-s")||{}).value||"")))||w*2;
       entry.manual={cutF:w,cutS:sv,cutN:w,cutO:w*2,corner:w*4+sv*4+w*4,mill:sv,asm:w,acc:w};entry.lock=true}
     await plSave(q=>{q.lineAdd={...(q.lineAdd||{}),[c._id]:entry};const o={...(q.loaded||{})};delete o[c._id];q.loaded=o;const h={...(q.lineHide||{})};delete h[c._id];q.lineHide=h});
     S.plPick={};S.plAddOpen=false;toast(`أُضيف «${clientTitle(c)}» لخط الإنتاج${entry.src==="manual"?" بكميات تقديرية، عدّلها من خانة «الإجمالي»":entry.src==="pre"?" بكميات تقديرية من المقاسات الأولية":entry.src==="quote"?" بكميات تقديرية من عرض السعر":""}`,{kind:"ok"});render();return}
@@ -1005,6 +1007,7 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
 async function planChange(el){
   if(el.dataset.pln!=null){const f=el.dataset.pln;S.plNew[f]=f==="qty"?toLat(el.value):el.value;if(f==="clientId"||f==="stage")render();return}
   if(el.dataset.plpick!=null){S.plPick={id:el.value};S.plAddOpen=true;render();return}
+  if(el.dataset.plpicksrc!=null){S.plPick={...(S.plPick||{}),src:el.value};S.plAddOpen=true;render();return}
   if(el.dataset.plsrc!=null){const cid=el.dataset.plsrc,v=el.value;const c=plClient(cid);
     await plSave(q=>{q.lineAdd=q.lineAdd||{};const a0=q.lineAdd[cid]||{at:new Date().toISOString()};const nx={...a0,src:v,lock:true};
       if(v==="manual"&&!nx.manual&&c){const t=plTotals(c);nx.manual=t}q.lineAdd[cid]=nx},`مصدر الكميات: ${PL_SRC_L[v]}${v==="manual"?". عدّل الأرقام من خانة «الإجمالي»":""}`);return}
@@ -3186,7 +3189,7 @@ document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.da
 })();
 document.addEventListener("change",async e=>{
   const el=e.target;onField(e);
-  if(el.dataset&&(el.dataset.plsrc!=null||el.dataset.plpick!=null||el.dataset.pltot!=null||el.dataset.plrem!=null||el.dataset.pltgt!=null||el.dataset.plload!=null||el.dataset.plrate!=null||el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
+  if(el.dataset&&(el.dataset.plpicksrc!=null||el.dataset.plsrc!=null||el.dataset.plpick!=null||el.dataset.pltot!=null||el.dataset.plrem!=null||el.dataset.pltgt!=null||el.dataset.plload!=null||el.dataset.plrate!=null||el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
   if(el.dataset.sh&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.sh.lastIndexOf("|");const id=el.dataset.sh.slice(0,i),f=el.dataset.sh.slice(i+1);let v=el.value;if(["w","h","qty","rev","fixedH"].includes(f))v=N(v);
     await shopMutate(c,l=>l.map(it=>{if(it.id!==id)return it;const n={...it,[f]:v};if(f==="kind"&&KINDS[v])n.recipe=KINDS[v][2];return n}));return}
   if(el.dataset.ex&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.ex.lastIndexOf("|");await exEdit(c,el.dataset.ex.slice(0,i),el.dataset.ex.slice(i+1),el.value);return}
