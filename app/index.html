@@ -363,6 +363,7 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .pl-pick{display:grid;gap:8px;margin-top:8px}.pl-pick-i{font-size:.86rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pl-pick-m{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
 .pl-tot{display:grid;gap:2px;font-size:.7rem;color:var(--muted)}.pl-tot input{padding:3px 6px;font-weight:700}
 .pl-src{width:auto!important;display:inline-block;margin-inline-start:6px;padding:2px 6px;font-size:.75rem;border-radius:999px;font-weight:700}.pl-src.final{color:var(--ok)}.pl-src.pre,.pl-src.quote{color:var(--accent)}.pl-src.manual{color:var(--warn)}
+.pl-read{display:grid;gap:6px;padding:10px;border-radius:10px;background:var(--accent-soft);margin:6px 0}
 </style>
 
 <div id="app"></div>
@@ -803,6 +804,24 @@ async function plTgtPdf(mode){if(S.pdfBusy)return;const d=S.plDate||today();cons
   if(S.downloads)await S.downloads.save({filename:file.name,data:file}).catch(()=>{});else toast("التنزيل غير متاح هنا")}
 const plWorkdays=(from,to)=>{if(!to||to<=from)return 1;let n=0,d=from;while(d<to&&n<400){if(plD(d).getDay()!==5)n++;d=plAdd(d,1)}return Math.max(1,n)};
 function plTgt(cid,op,R,ld){const d=S.plDate||today();const t=((S.plan.targets||{})[d]||{})[cid]||{};if(t[op]!=null&&t[op]!=="")return{v:N(t[op]),set:true};if(!ld||!R)return{v:0,set:false};return{v:Math.ceil(R/plWorkdays(d,ld)),set:false}}
+/* read an uploaded quotation PDF/photo with Claude and turn it into preliminary lines (sizes, types, prices) */
+const plQFiles=c=>[...(((c.files||{}).quote)||[]),...(((c.files||{}).contract)||[])].filter(f=>/pdf|image/i.test(f.type||"")||/\.(pdf|jpe?g|png|webp)$/i.test(f.name||""));
+async function plReadQuote(c,fid){const f=plQFiles(c).find(x=>x.id===fid)||plQFiles(c)[0];if(!f){toast("ما فيه عرض سعر مرفوع في ملف العميل");return false}
+  if(!S.sample){toast("القراءة تعمل عند فتح البرنامج داخل Claude",{kind:"warn"});return false}
+  const cid=c._id;S.plRead={id:cid,msg:"تجهيز صفحات عرض السعر…"};render();
+  try{const imgs=await sheetImages(f);if(!imgs.length)throw{code:"image_rejected"};const rows=[],qInfo={};const ctl=new AbortController();
+    const pf=(a,b)=>exPrompt(a,b)+`\nThis document is the client's PRICE QUOTATION (عرض سعر). Read every priced window/door line with its sizes, type, profile system and unit price. Ignore terms, payment and specification text.`;
+    for(let i=0;i<imgs.length;i++){S.plRead={id:cid,msg:`Claude يقرأ صفحة ${i+1} من ${imgs.length}…`};render();
+      const out=await readPage(pf,i+1,imgs.length,imgs[i],ctl.signal,"rows",()=>{});
+      (out&&out.rows||[]).forEach(r=>{const w=Math.round(N(r.w_cm)*10),h=Math.round(N(r.h_cm)*10);const sp=splitRef(toLat(String(r.ref||"")).trim());const sized=w>0&&h>0;
+        if(!sized&&!(N(r.unit_price)>0))return;
+        rows.push({id:uid(),ref:sp.ref,floor:sp.floor,type:sized?(KINDS[r.type]?r.type:"sliding2"):"other",sys:r.sys==="royal"||r.sys==="saraya"?r.sys:"",w:sized?w:0,h:sized?h:0,qty:Math.max(1,Math.round(N(r.qty)||1)),note:toLat(String(r.note||"")),...(N(r.unit_price)>0?{price:N(r.unit_price),pricing:sized?(["m2","unit","lump"].includes(r.price_basis)?r.price_basis:"m2"):"unit",ltotal:N(r.line_total)||0,ded:!!r.deducted}:{})})});
+      if(out&&out.quote&&out.quote.is_quote)Object.entries(out.quote).forEach(([k,v])=>{if(v!=null&&v!==""&&k!=="is_quote")qInfo[k]=typeof v==="string"?toLat(v).trim():v})}
+    const sized=rows.filter(r=>r.w>0&&r.h>0);if(!sized.length)throw{code:"empty"};
+    const cNow=S.clients.find(x=>x._id===cid)||c;
+    await write(cid,{prelim:rows,prelimFrom:{file:f.name,at:new Date().toISOString()},...(Object.keys(qInfo).length?{prelimQuote:qInfo}:{}),...((cNow.prelim||[]).length?{prelimBackup:cNow.prelim}:{})});
+    S.plRead=null;toast(`قرأ Claude عرض السعر: ${sum(sized,r=>r.qty)} شباك وباب. الكميات صارت تقديرية من عرض السعر، راجع البنود من تبويب «المقاسات الأولية»`,{kind:"ok",duration:9000});render();return true}
+  catch(e){S.plRead={id:cid,err:e&&e.code==="empty"?"ما لقى Claude بنود بمقاسات في الملف. تأكد إنه عرض السعر":String(sampleErr(e)).replace("الكشف","عرض السعر")};render();return false}}
 function plAddBox(){const inLine=new Set(plLine().map(x=>x.c._id));const LDd=S.plan.loaded||{};
   const cand=S.clients.filter(c=>c.status!=="ملغي"&&!inLine.has(c._id)).sort((a,b)=>String(b.fileNo||"").localeCompare(String(a.fileNo||"")));
   const g=k=>cand.filter(c=>plSrc(c)===k||(k==="manual"&&plSrc(c)==="manual"));
@@ -813,7 +832,10 @@ function plAddBox(){const inLine=new Set(plLine().map(x=>x.c._id));const LDd=S.p
       pre:`تقديري من المقاسات الأولية (<span class="num">${(c.prelim||[]).filter(r=>N(r.w)>0&&N(r.h)>0).length}</span> بند). أول ما ترفع النهائية تقدر تحوّل لها.`,
       quote:qq?`تقديري من عرض السعر ${esc(qq.no||"")} (<span class="num">${sum((qq.items||[]).filter(it=>it.type!=="other"&&N(it.w)>0&&N(it.h)>0),it=>N(it.qty)||1)}</span> شباك وباب بمقاساتها). مو بالضبط، بس يعطيك صورة عن الكميات.`:"",
       manual:"تكتب عدد الشبابيك ونحسب الباقي تقديرياً، وتعدّل أي رقم بعدين من خانة «الإجمالي»."};
-    body=`<label class="fld">مصدر الكميات<select data-plpicksrc="1">${avail.map(k=>`<option value="${k}" ${k===src?"selected":""}>${PL_SRC_L[k]}${k===def&&avail.length>1?" (الأدق)":""}</option>`).join("")}</select></label>
+    const qf=plQFiles(c);const rd=S.plRead&&S.plRead.id===c._id?S.plRead:null;
+    const readBox=avail.length===1&&qf.length?`<div class="pl-read"><b>عنده عرض سعر مرفوع كملف:</b> ${qf.map(f=>`<span class="chip">${esc(f.name)}</span>`).join(" ")}<div class="small muted">خل Claude يقرأه ويطلع منه الشبابيك والمقاسات والأنواع، وتنحسب الكميات تلقائياً بدل اليدوي.</div>
+      ${rd&&rd.msg?`<div class="toolbar" style="justify-content:flex-start"><span class="spin" aria-hidden="true"></span><span class="small">${esc(rd.msg)}</span></div>`:`<div class="toolbar" style="justify-content:flex-start">${qf.length>1?`<select id="plq-file">${qf.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>`:""}<button class="primary" data-act="pl-readq" data-id="${esc(c._id)}" ${S.sample?"":"disabled"}>اقرأ عرض السعر بـ Claude</button>${S.sample?"":`<span class="small muted">تعمل عند فتح البرنامج داخل Claude</span>`}</div>`}${rd&&rd.err?`<div class="small neg">${esc(rd.err)}</div>`:""}</div>`:"";
+    body=readBox+`<label class="fld">مصدر الكميات<select data-plpicksrc="1">${avail.map(k=>`<option value="${k}" ${k===src?"selected":""}>${PL_SRC_L[k]}${k===def&&avail.length>1?" (الأدق)":""}</option>`).join("")}</select></label>
       <div class="pl-pick-i"><span class="chip ${src==="final"?"ok":src==="manual"?"low":"mid"}">${PL_SRC_L[src]}</span> ${info[src]}</div>
       ${src==="manual"?`<div class="pl-pick-m"><label class="fld">عدد الشبابيك والأبواب<input type="number" id="plp-w" value="${esc(pk.w||"")}" placeholder="مثال: 20"></label><label class="fld">عدد الدرف المتحركة<input type="number" id="plp-s" value="${esc(pk.s||"")}" placeholder="تلقائي: ×2"></label></div>`:""}`}
   return `<details class="pl-addp" ${S.plAddOpen?"open":""} data-pladdp="1"><summary><b>+ إضافة مشروع لخط الإنتاج</b> <span class="small muted">أي مشروع، حتى لو ما عنده مقاسات نهائية</span></summary>
@@ -830,6 +852,7 @@ function plLineCard(){const L=plLine();const LDd=S.plan.loaded||{};const done=S.
     <div class="pl-line">${L.map(({c,ops,mins})=>{const ld=LD[c._id]||"";const left=ld?plWorkdays(d,ld):null;return `<div class="pl-cl"><div class="pl-cl-h"><div><b>${esc(clientTitle(c))}</b> <span class="small muted num">${esc(c.fileNo||"")}</span> ${W_?`<select class="pl-src ${plSrc(c)}" data-plsrc="${esc(c._id)}" title="مصدر الكميات">${["final","pre","quote","manual"].filter(k=>plHasSrc(c,k)).map(k=>`<option value="${k}" ${plSrc(c)===k?"selected":""}>${PL_SRC_L[k]}</option>`).join("")}</select>`:`<span class="chip">${PL_SRC_L[plSrc(c)]}</span>`}${W_?` <button class="ghost small" data-act="pl-rmline" data-id="${esc(c._id)}" title="إزالة من خط الإنتاج">${S.confirm==="plrm:"+c._id?"تأكيد الإزالة":"إزالة"}</button>`:""}</div>
       <label class="pl-ld small">يوم التحميل <input type="date" data-plload="${esc(c._id)}" value="${esc(ld)}" ${dis}>${ld?`<span class="chip ${left<=2?"low":""}"><span class="num">${ld<d?"فات":left}</span>${ld<d?"":" يوم عمل"}</span>`:""}</label>
       <span class="small"><b>${fmtH(mins)}</b> <span class="muted">≈ <span class="num">${days(mins).toFixed(1)}</span> يوم</span></span>${W_?(S.confirm==="plld:"+c._id?`<button class="primary small" data-act="pl-loaded" data-id="${esc(c._id)}">تأكيد: تم التحميل</button>`:`<button class="ghost small" data-act="pl-loaded" data-id="${esc(c._id)}">✓ تم التحميل</button>`):""}</div>
+      ${plSrc(c)==="manual"&&plQFiles(c).length&&W_?`<div class="pl-read small"><span>عنده عرض سعر مرفوع. </span>${S.plRead&&S.plRead.id===c._id&&S.plRead.msg?`<span class="spin" aria-hidden="true"></span> ${esc(S.plRead.msg)}`:`<button class="ghost small" data-act="pl-readq" data-id="${esc(c._id)}" ${S.sample?"":"disabled"}>اقرأه بـ Claude واحسب الكميات منه</button>`}${S.plRead&&S.plRead.id===c._id&&S.plRead.err?` <span class="neg">${esc(S.plRead.err)}</span>`:""}</div>`:""}
       <div class="pl-ops">${ops.map(o=>{const pct=o.T?Math.round(o.D/o.T*100):0;const tg=plTgt(c._id,o.k,o.R,ld);return `<div class="pl-op ${o.R===0&&o.T?"done":""}"><div class="pl-op-t"><span>${esc(o.l)}</span><span class="small muted">${o.R===0&&o.T?"✓ خلص":`<span class="num">${o.D}</span>/<span class="num">${o.T}</span>`}</span></div><div class="pl-bar"><i style="width:${pct}%"></i></div>
         ${plSrc(c)==="manual"?`<label class="pl-tot">الإجمالي <input type="number" data-pltot="${esc(c._id)}|${o.k}" value="${o.T||""}" placeholder="0" ${dis}></label>`:""}<div class="pl-op-in"><label>الباقي <input type="number" data-plrem="${esc(c._id)}|${o.k}" value="${o.R}" ${dis}></label><label>هدف اليوم <input type="number" class="${tg.set?"":"sugg"}" data-pltgt="${esc(c._id)}|${o.k}" value="${o.R&&(tg.set||tg.v)?tg.v:""}" placeholder="${ld?"":"—"}" ${dis} title="${tg.set?"هدف محدد يدوياً":ld?"مقترح: الباقي ÷ أيام العمل حتى التحميل":"حدد يوم التحميل ليُقترح الهدف، أو اكتبه"}"></label></div>
         <div class="small muted">${esc(o.u)}${o.R?` · ${fmtH(o.mins)}`:""}</div></div>`}).join("")}</div></div>`}).join("")}</div>
@@ -958,6 +981,8 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
       if(q.tasks.some(t=>t.date===d&&t.clientId===c._id&&t.stage===o.k&&t.fromTarget))return;
       q.tasks.push({id:uid(),date:d,clientId:c._id,stage:o.k,items:`${o.l}: ${Math.min(tg.v,o.R)} ${o.u} من الباقي ${o.R}`,qty:Math.min(tg.v,o.R),workers:[],status:"plan",order:++ord,fromTarget:true,at:new Date().toISOString()});n++}))});
     toast(n?`أُضيفت ${n} مهمة ليوم ${d}. وزّع العمال عليها`:"لا توجد أهداف جديدة لإضافتها (أو أُضيفت من قبل)",{kind:n?"ok":"info"});return}
+  if(a==="pl-readq"){const c=plClient(el.dataset.id);if(!c)return;const fsel=document.getElementById("plq-file");const ok=await plReadQuote(c,fsel?fsel.value:"");
+    if(ok){await plSave(q=>{const a0=(q.lineAdd||{})[c._id];if(a0&&a0.src==="manual"){q.lineAdd={...q.lineAdd,[c._id]:{...a0,src:"pre",lock:false}}}});S.plPick={id:c._id,src:"pre"};render()}return}
   if(a==="pl-addline"){const pk=S.plPick||{};const c=plClient(pk.id);if(!c)return;const avail=["final","pre","quote","manual"].filter(k=>plHasSrc(c,k));const src=avail.includes(pk.src)?pk.src:avail[0];
     let entry={src,lock:src!==avail[0],at:new Date().toISOString()};
     if(src==="manual"){const w=Math.round(N(toLat((document.getElementById("plp-w")||{}).value||"")));if(!(w>0)){toast("اكتب عدد الشبابيك والأبواب");return}const sv=Math.round(N(toLat((document.getElementById("plp-s")||{}).value||"")))||w*2;
