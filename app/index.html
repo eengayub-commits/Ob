@@ -773,15 +773,15 @@ function plTgtSVGs(logo){const p=S.plan;const co=CO();const lang=plLang();const 
   const t=(x,y,str,o={})=>T(x,y,str,o);
   return pages.map((bl,pi)=>{let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#fff"/><rect x="0" y="0" width="595" height="6" fill="${QC.teal}"/><rect x="0" y="6" width="595" height="2" fill="${QC.bronze}"/>`;
     if(logo)s+=`<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${ar?X2-44:X1}" y="16" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`;
-    s+=t(ar?X2-(logo?52:0):X2,38,co.nameAr,{size:12,anchor:"end",weight:700})+t(ar?X1:X1+(logo?52:0),38,co.nameEn,{size:10.5,weight:700});
+    s+=(ar?t(X2-(logo?52:0),38,co.nameAr,{size:12,anchor:"end",weight:700}):"")+t(ar?X1:X1+(logo?52:0),38,co.nameEn,{size:10.5,weight:700});
     s+=L(X1,66,X2,66,{stroke:QC.line,sw:.8});
     s+=ar?t(X2,94,"المتبقي في خط الإنتاج وهدف اليوم",{size:17,anchor:"end",weight:700,fill:QC.teal}):t(X1,94,"REMAINING WORK & TODAY'S TARGET",{size:16,weight:700,fill:QC.teal});
     let y=106;s+=`<rect x="${X1}" y="${y}" width="${W}" height="36" rx="6" fill="${QC.soft}"/>`;
-    const info=ar?[["التاريخ",d],["اليوم",PL_DAYS_AR[dd.getDay()]],["المشرف",p.supervisor.name],["صفحة",`${pi+1}/${pages.length}`]]:[["Date",d],["Day",PL_DAYS_EN[dd.getDay()]],["Supervisor",p.supervisor.nameEn||p.supervisor.name],["Page",`${pi+1}/${pages.length}`]];
+    const info=ar?[["التاريخ",d],["اليوم",PL_DAYS_AR[dd.getDay()]],["المشرف",p.supervisor.name],["صفحة",`${pi+1}/${pages.length}`]]:[["Date",d],["Day",PL_DAYS_EN[dd.getDay()]],["Supervisor",p.supervisor.nameEn||arName(p.supervisor.name)],["Page",`${pi+1}/${pages.length}`]];
     info.forEach((r,i)=>{const x=ar?X2-10-i*W/4:X1+10+i*W/4;s+=t(x,y+14,r[0],{size:7.5,anchor:ar?"end":"start",fill:QC.muted})+t(x,y+28,r[1],{size:10,anchor:ar?"end":"start",weight:700})});
     y+=50;
     const C=ar?[["العملية",170],["الإجمالي",70],["المنجز",70],["الباقي",75],["هدف اليوم",80],["تم اليوم",70]]:[["Work",170],["Total",70],["Done",70],["Left",75],["Today's target",80],["Done today",70]];
-    bl.forEach(bk=>{const c=bk.c;const ld=LD[c._id];const nm=ar?clientTitle(c):(()=>{const e=plProjEn(c);return [e.nm,e.pj].filter(Boolean).join(" - ")})();
+    bl.forEach(bk=>{const c=bk.c;const ld=LD[c._id];const nm=(()=>{const e=plProjName(c,ar);return [e.nm,e.pj].filter(Boolean).join(" - ")})();
       s+=`<rect x="${X1}" y="${y}" width="${W}" height="24" rx="5" fill="${QC.teal}"/>`+t(ar?X2-8:X1+8,y+16,nm,{size:10,anchor:ar?"end":"start",weight:700,fill:"#fff"})+t(ar?X1+8:X2-8,y+16,(c.fileNo||"")+(ld?(ar?`   ·   يوم التحميل ${ld} (${ld<d?"فات":plWorkdays(d,ld)+" يوم عمل"})`:`   ·   LOADING ${ld} (${ld<d?"passed":plWorkdays(d,ld)+" work days"})`):""),{size:8.5,anchor:ar?"start":"end",fill:"#fff",weight:600});y+=24;
       let x=ar?X2:X1;const cx=C.map(([l,w])=>{const r={l,w,x0:ar?x-w:x};x+=ar?-w:w;return r});
       s+=`<rect x="${X1}" y="${y}" width="${W}" height="16" fill="${QC.soft}"/>`;cx.forEach(k=>s+=t(k.x0+k.w/2,y+11,k.l,{size:7.8,anchor:"middle",weight:700}));y+=16;
@@ -795,7 +795,7 @@ function plTgtSVGs(logo){const p=S.plan;const co=CO();const lang=plLang();const 
     y=Math.max(y+10,720);s+=t(ar?X2:X1,y,ar?"توقيع المشرف: ................................":"Supervisor sign: ................................",{size:8.5,anchor:ar?"end":"start"})+t(ar?X1:X2,y,ar?"الإدارة: ................................":"Management: ................................",{size:8.5,anchor:ar?"start":"end"});
     let fy=764;s+=L(X1,fy-11,X2,fy-11,{stroke:QC.line,sw:.5});
     if(ar){PL_RULES.ar.forEach(l=>{s+=t(297,fy,l,{size:6.6,anchor:"middle",fill:"#333"});fy+=9});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10})}
-    else{PL_RULES.en.forEach(l=>{s+=t(297,fy,l,{size:6.8,anchor:"middle",fill:"#222",weight:600});fy+=9.5});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10});PL_RULES.ar.forEach(l=>{s+=t(297,fy,l,{size:6.4,anchor:"middle",fill:"#333"});fy+=9})}
+    else{PL_RULES.en.forEach(l=>{s+=t(297,fy,l,{size:6.8,anchor:"middle",fill:"#222",weight:600});fy+=9.5});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10})}
     return s+"</svg>"})}
 async function plTgtPdf(mode){if(S.pdfBusy)return;const d=S.plDate||today();const ar=plLang()==="ar";S.pdfBusy=true;render();let file=null;
   try{if(!ar){try{await plTranslate([],plLine().map(x=>x.c._id))}catch(e){}}const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});const pages=plTgtSVGs(logo);
@@ -1272,7 +1272,75 @@ async function plNoticePdf(){if(S.pdfBusy)return;S.pdfBusy=true;render();
     for(let i=0;i<pages.length;i++){if(i)pdf.addPage("a4","portrait");pdf.addImage(await svgToJpeg(pages[i],3.5,595,842),"JPEG",0,0,210,297)}
     const b=pdf.output("blob");if(S.downloads)await S.downloads.save({filename:"Factory-Rules-نظام-المصنع.pdf",data:b});else toast("التنزيل غير متاح هنا")}catch(e){if(!(e&&e.code==="declined"))toast("تعذّر إنشاء ملف PDF")}
   S.pdfBusy=false;render()}
-async function plPdfBlob(dates,lang){const fn=lang==="ar"?plSheetSVGsAr:plSheetSVGs;const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});let first=true;
+/* ---- daily production sheet grouped by project (English or Arabic, every word in the chosen language) ---- */
+const AR2EN={"ا":"a","أ":"a","إ":"i","آ":"aa","ب":"b","ت":"t","ث":"th","ج":"j","ح":"h","خ":"kh","د":"d","ذ":"th","ر":"r","ز":"z","س":"s","ش":"sh","ص":"s","ض":"d","ط":"t","ظ":"z","ع":"a","غ":"gh","ف":"f","ق":"q","ك":"k","ل":"l","م":"m","ن":"n","ه":"h","ة":"a","و":"w","ي":"y","ى":"a","ئ":"e","ؤ":"o","ء":""};
+const EN_WORDS={"شركة":"Co.","مؤسسة":"Est.","مصنع":"Factory","فيلا":"Villa","فلتين":"2 Villas","مشروع":"Project","عمارة":"Building","برج":"Tower","مسجد":"Mosque","مدرسة":"School","مستشفى":"Hospital","للمقاولات":"Contracting","المقاولات":"Contracting","العقارية":"Real Estate","التجارية":"Trading","المشاريع":"Projects","د.":"Dr.","م.":"Eng.","المهندس":"Eng.","مهندس":"Eng.","أبو":"Abu","ابو":"Abu","عبدالله":"Abdullah","عبد":"Abd","محمد":"Mohammed","أحمد":"Ahmed","خالد":"Khalid","سعود":"Saud","عبدالعزيز":"Abdulaziz","العزيز":"Al-Aziz","عبدالرحمن":"Abdulrahman","ناصر":"Nasser","تركي":"Turki","ابراهيم":"Ibrahim","إبراهيم":"Ibrahim","حسين":"Hussein","لبنى":"Lubna","ممدوح":"Mamdouh","يعقوب":"Yaqoub","الحي":"District","حي":"District","الرياض":"Riyadh"};
+function arName(s){s=String(s||"").trim();if(!/[؀-ۿ]/.test(s))return s;
+  return s.split(/(\s+|-|\(|\)|·)/).map(w=>{if(!/[؀-ۿ]/.test(w))return w;if(EN_WORDS[w])return EN_WORDS[w];let pre="";if(/^ال/.test(w)&&w.length>3){pre="Al-";w=w.slice(2)}
+    const t=[...w].map(ch=>AR2EN[ch]??"").join("").replace(/aa+/g,"aa").replace(/^./,x=>x.toUpperCase());return pre+t}).join("").replace(/\s+/g," ").trim()}
+function plProjName(c,ar){if(ar)return{nm:String(c.name||"").trim(),pj:c.project||""};const e=plProjEn(c);return{nm:arName(e.nm),pj:e.pj?arName(e.pj):""}}
+function plSheetG(d,logo,lang){const p=S.plan;const co=CO();const ar=lang==="ar";const X1=30,X2=565,W=X2-X1;const dd=plD(d);const LD=p.loadDate||{};
+  const tasks=p.tasks.filter(t=>t.date===d).sort((a,b)=>(a.order||0)-(b.order||0));
+  const OPN=Object.fromEntries(PL_OPS.map(o=>[o[0],o]));const line=Object.fromEntries(plLine().map(x=>[x.c._id,x]));
+  const stageL=k=>ar?plStage(k)[1]:(PL_STAGE_EN[k]||"Other");const unitL=k=>OPN[k]?(ar?OPN[k][2]:OPN[k][5]):"";
+  const groups=[];tasks.forEach(t=>{const key=t.clientId||"_";let g=groups.find(x=>x.key===key);if(!g){g={key,c:plClient(t.clientId),t:[]};groups.push(g)}g.t.push(t)});
+  /* column layout: start/end positions depend on direction */
+  const mkC=hd=>{const C=[["#",18],[ar?"العمل":"Work",hd?118:200],[ar?"التفاصيل":"Details",hd?150:0],[ar?"المطلوب اليوم":"Today",72],[ar?"الباقي":"Left",56],[ar?"تم":"Done",44],[ar?"ملاحظات":"Remarks",hd?77:145]];
+    let xx=ar?X2:X1;return C.map(([l,w])=>{const r={l,w,x0:ar?xx-w:xx};xx+=ar?-w:w;return r})};let cx=mkC(true);
+  const at=(k,pad=5)=>ar?cx[k].x0+cx[k].w-pad:cx[k].x0+pad;const an=ar?"end":"start";
+  const det=t=>{if(t.fromTarget&&OPN[t.stage])return ar?"":"";const s=ar?String(t.items||""):plItemsEn(t);return arName(s)===s||ar?s:s};
+  const rowsOf=g=>g.t.map(t=>{const txt=t.fromTarget&&OPN[t.stage]&&!t.itemsEdited?"":(ar?String(t.items||""):plItemsEn(t));const lines=txt?plWrap(txt,ar?30:32):[""];const st=plWrap(stageL(t.stage),ar?24:24);return{t,lines,st,h:Math.max(24,10+Math.max(lines.length,st.length)*11)}});
+  const blocks=groups.map(g=>{const rows=rowsOf(g);return{g,rows,hd:rows.some(r=>r.lines.some(Boolean)),h:24+16+14+rows.reduce((a,r)=>a+r.h,0)+10}});
+  const pages=[];let cur=[],hh=0;const LIM=560,BOTTOM=310;blocks.forEach(bk=>{if(hh+bk.h>LIM&&cur.length){pages.push(cur);cur=[];hh=0}cur.push(bk);hh+=bk.h});pages.push(cur);
+  const bottomOwn=hh>LIM-BOTTOM&&cur.length>0;if(bottomOwn)pages.push([]);
+  const ws=p.workers.filter(w=>w.active!==false);
+  return pages.map((bl,pi)=>{let s=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 595 842" width="595" height="842"><rect width="595" height="842" fill="#fff"/><rect x="0" y="0" width="595" height="6" fill="${QC.teal}"/><rect x="0" y="6" width="595" height="2" fill="${QC.bronze}"/>`;
+    if(logo)s+=`<image href="${esc(logo)}" xlink:href="${esc(logo)}" x="${ar?X2-44:X1}" y="16" width="44" height="44" preserveAspectRatio="xMidYMid meet"/>`;
+    s+=ar?T(X2-(logo?52:0),38,co.nameAr,{size:12.5,anchor:"end",weight:700})+T(X2-(logo?52:0),52,"لجميع أعمال الألمنيوم والزجاج",{size:7.5,anchor:"end",fill:QC.muted}):T(X1+(logo?52:0),38,co.nameEn,{size:12.5,weight:700})+T(X1+(logo?52:0),52,"ALUMINIUM & GLASS WORKS",{size:7.5,fill:QC.muted});
+    s+=L(X1,68,X2,68,{stroke:QC.line,sw:.8});
+    s+=T(ar?X2:X1,96,ar?"خطة الإنتاج اليومية":"DAILY PRODUCTION PLAN",{size:18,anchor:an,weight:700,fill:QC.teal});
+    let y=106;s+=`<rect x="${X1}" y="${y}" width="${W}" height="38" rx="6" fill="${QC.soft}"/>`;
+    const info=ar?[["التاريخ",d],["اليوم",PL_DAYS_AR[dd.getDay()]],["المشرف",p.supervisor.name],["المهام",tasks.length+(pages.length>1?`  (صفحة ${pi+1}/${pages.length})`:"")]]:[["Date",d],["Day",PL_DAYS_EN[dd.getDay()]],["Supervisor",p.supervisor.nameEn||arName(p.supervisor.name)],["Jobs",tasks.length+(pages.length>1?`  (page ${pi+1}/${pages.length})`:"")]];
+    info.forEach((r,i)=>{const x=ar?X2-10-i*W/4:X1+10+i*W/4;s+=T(x,y+15,r[0],{size:7.5,anchor:an,fill:QC.muted})+T(x,y+30,String(r[1]),{size:10.5,anchor:an,weight:700});if(i)s+=L(ar?X2-i*W/4:X1+i*W/4,y+8,ar?X2-i*W/4:X1+i*W/4,y+30,{stroke:QC.line,sw:.6})});
+    y+=50;
+    bl.forEach(({g,rows,hd})=>{cx=mkC(hd);const c=g.c;const nm=c?plProjName(c,ar):{nm:ar?"أعمال أخرى":"Other work",pj:""};const ld=c&&LD[c._id];
+      const wk=[...new Set(g.t.flatMap(t=>t.workers||[]))].map(id=>plPerson(id)).map(w=>ar?w.name:(w.nameEn||arName(w.name)));
+      s+=`<rect x="${X1}" y="${y}" width="${W}" height="24" rx="5" fill="${QC.teal}"/>`+T(ar?X2-8:X1+8,y+16,[nm.nm,nm.pj].filter(Boolean).join(" - "),{size:10.5,anchor:an,weight:700,fill:"#fff"})
+        +T(ar?X1+8:X2-8,y+16,[c&&c.fileNo,ld?(ar?`التحميل ${ld}`:`LOADING ${ld}`):""].filter(Boolean).join("   ·   "),{size:8.5,anchor:ar?"start":"end",weight:600,fill:"#fff"});y+=24;
+      s+=`<rect x="${X1}" y="${y}" width="${W}" height="16" fill="${QC.soft}"/>`+T(ar?X2-8:X1+8,y+11,(ar?"العمال: ":"Workers: ")+(wk.length?wk.join(ar?"، ":", "):"—"),{size:8.3,anchor:an,weight:600});y+=16;
+      cx.forEach(k=>{if(k.w)s+=T(k.x0+k.w/2,y+10,k.l,{size:7.3,anchor:"middle",weight:700,fill:QC.muted})});s+=L(X1,y+14,X2,y+14,{stroke:QC.line,sw:.6});y+=14;
+      rows.forEach(({t,lines,st,h},j)=>{const top=y+14;const op=line[t.clientId]&&line[t.clientId].ops.find(o=>o.k===t.stage);
+        if(j%2)s+=`<rect x="${X1}" y="${y}" width="${W}" height="${h}" fill="#fafcfd"/>`;
+        s+=T(cx[0].x0+cx[0].w/2,top,String(j+1),{size:8.5,anchor:"middle",weight:700});
+        st.forEach((l,k)=>s+=T(at(1),top+k*11,l,{size:9,anchor:an,weight:700}));
+        lines.forEach((l,k)=>s+=T(at(2),top+k*11,l,{size:8.3,anchor:an}));
+        {const q=t.qty===""||t.qty==null?"—":String(t.qty),u=unitL(t.stage);s+=`<text x="${sx(cx[3].x0+cx[3].w/2)}" y="${sx(top+1)}" text-anchor="middle"${ar?' direction="rtl"':""} font-family="${SF}"><tspan font-size="11.5" font-weight="700" fill="${QC.teal}">${esc(q)}</tspan>${u?`<tspan font-size="7" fill="${QC.muted}"> ${esc(u)}</tspan>`:""}</text>`}
+        s+=T(cx[4].x0+cx[4].w/2,top,op?String(op.R):"—",{size:9,anchor:"middle",fill:"#c05621",weight:600});
+        s+=`<rect x="${sx(cx[5].x0+cx[5].w/2-7)}" y="${sx(y+h/2-7)}" width="14" height="14" rx="2" fill="#fff" stroke="#333" stroke-width=".8"/>`;
+        const nt=ar?String(t.note||""):plNoteEn(t);if(nt)plWrap(nt,16).slice(0,2).forEach((l,k)=>s+=T(at(6,4),top+k*10,l,{size:6.8,anchor:an,fill:QC.muted}));
+        s+=L(X1,y+h,X2,y+h,{stroke:QC.line,sw:.4});y+=h});
+      cx.slice(1).forEach(k=>{if(!k.w)return;const xl=ar?k.x0+k.w:k.x0;s+=L(xl,y-rows.reduce((a,r)=>a+r.h,0)-14,xl,y,{stroke:QC.line,sw:.35})});
+      y+=10});
+    if(!bl.length&&!(bottomOwn&&pi===pages.length-1)){s+=T(297,y+20,ar?"لا توجد مهام":"No jobs",{size:10,anchor:"middle",fill:QC.muted});y+=30}
+    if(pi===pages.length-1){
+      y+=8;s+=T(ar?X2:X1,y,ar?"الحضور":"Attendance",{size:10,anchor:an,weight:700,fill:QC.bronze})+T(ar?X1:X2,y,ar?"ضع علامة للحاضر":"Tick if present",{size:7.5,anchor:ar?"start":"end",fill:QC.muted});y+=6;
+      const cw=W/Math.max(1,Math.min(ws.length,5));
+      ws.slice(0,10).forEach((w,k)=>{const col=k%5,row=Math.floor(k/5);const x0=ar?X2-(col+1)*cw:X1+col*cw;const yy=y+row*28;
+        s+=`<rect x="${sx(x0+3)}" y="${sx(yy+3)}" width="${sx(cw-6)}" height="22" rx="4" fill="#fff" stroke="${QC.line}" stroke-width=".7"/><rect x="${sx(ar?x0+cw-20:x0+9)}" y="${sx(yy+8)}" width="11" height="11" rx="2" fill="#fff" stroke="#333" stroke-width=".7"/>`+T(ar?x0+cw-26:x0+26,yy+18,ar?w.name:(w.nameEn||arName(w.name)),{size:9,anchor:an,weight:700})});
+      y+=6+Math.ceil(Math.min(ws.length,10)/5)*28+12;
+      s+=T(ar?X2:X1,y,ar?"إنذارات اليوم":"Warnings today",{size:10,anchor:an,weight:700,fill:QC.bronze});y+=5;
+      const WC=ar?[["العامل",150],["السبب",265],["توقيع المشرف",120]]:[["Worker",150],["Reason",265],["Supervisor sign",120]];
+      let wx=ar?X2:X1;s+=`<rect x="${X1}" y="${y}" width="${W}" height="15" fill="${QC.soft}"/>`;WC.forEach(([l,w])=>{s+=T(ar?wx-6:wx+6,y+10.5,l,{size:7.8,anchor:an,weight:700});wx+=ar?-w:w});y+=15;const wy0=y;
+      for(let k=0;k<3;k++){s+=L(X1,y+19,X2,y+19,{stroke:QC.line,sw:.6});y+=19}
+      wx=ar?X2:X1;WC.slice(0,-1).forEach(([,w])=>{wx+=ar?-w:w;s+=L(wx,wy0,wx,y,{stroke:QC.line,sw:.4})});
+      y+=18;if(y<690){s+=T(ar?X2:X1,y,ar?"ملاحظات المشرف":"Supervisor notes",{size:10,anchor:an,weight:700,fill:QC.bronze});y+=4;let nl=0;while(y+20<=714&&nl<8){y+=20;nl++;s+=L(X1,y,X2,y,{stroke:QC.line,sw:.5,dash:"2 2"})}}
+      y=Math.max(y+20,732);s+=T(ar?X2:X1,y,ar?"توقيع المشرف: ................................":"Supervisor sign: ................................",{size:8.5,anchor:an})+T(ar?X1:X2,y,ar?"الإدارة: ................................":"Management: ................................",{size:8.5,anchor:ar?"start":"end"})}
+    let fy=764;s+=L(X1,fy-11,X2,fy-11,{stroke:QC.line,sw:.5});
+    if(ar){PL_RULES.ar.forEach(l=>{s+=T(297,fy,l,{size:6.8,anchor:"middle",fill:"#222"});fy+=9.5});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10})}
+    else{PL_RULES.en.forEach(l=>{s+=T(297,fy,l,{size:6.8,anchor:"middle",fill:"#222",weight:600});fy+=9.5});PL_RULES.bn.forEach(l=>{s+=TB(297,fy+1,l,6.4);fy+=10})}
+    s+=T(297,834,ar?"مصنع برج القمة للأعمال المعدنية - الرياض":`${co.nameEn||"AL QIMMA TOWER FACTORY"} - Riyadh`,{size:6.8,anchor:"middle",fill:QC.muted});
+    return s+"</svg>"})}
+async function plPdfBlob(dates,lang){const fn=(d,logo)=>plSheetG(d,logo,lang==="ar"?"ar":"en");const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});let first=true;
   for(const d of dates)for(const svg of fn(d,logo)){if(!first)pdf.addPage("a4","portrait");first=false;pdf.addImage(await svgToJpeg(svg,3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
 async function plPdf(dates,mode){if(S.pdfBusy)return;const lang=plLang();S.pdfBusy=true;render();let file=null;
   const name=(lang==="ar"?(dates.length>1?`خطة-الإنتاج-أسبوع-${dates[0]}`:`خطة-الإنتاج-${dates[0]}`):(dates.length>1?`Production-Plan-week-${dates[0]}`:`Production-Plan-${dates[0]}`))+".pdf";
