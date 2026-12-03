@@ -362,6 +362,7 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .pl-addp{margin:10px 0;border:1px dashed var(--accent);border-radius:12px;padding:8px 12px;background:color-mix(in srgb,var(--accent) 4%,var(--surface))}.pl-addp summary{cursor:pointer}
 .pl-pick{display:grid;gap:8px;margin-top:8px}.pl-pick-i{font-size:.86rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pl-pick-m{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
 .pl-tot{display:grid;gap:2px;font-size:.7rem;color:var(--muted)}.pl-tot input{padding:3px 6px;font-weight:700}
+.pl-src{width:auto!important;display:inline-block;margin-inline-start:6px;padding:2px 6px;font-size:.75rem;border-radius:999px;font-weight:700}.pl-src.final{color:var(--ok)}.pl-src.pre,.pl-src.quote{color:var(--accent)}.pl-src.manual{color:var(--warn)}
 </style>
 
 <div id="app"></div>
@@ -738,25 +739,28 @@ function tabBuy(c,k){
 }
 
 /* ================= factory production plan (خطة الإنتاج) for the supervisor ================= */
-const PL_STAGES=[["cut","قص","Cutting"],["corner","قص وتخريم زوايا","Corner cut & punch"],["mill","تفريز وتركيب مسكات","Routing & handles"],["asm","تجميع","Assembly"],["acc","تركيب إكسسوارات","Accessories fitting"],["glz","تركيب زجاج","Glazing"],["pack","تغليف وتحميل","Packing & Loading"],["other","أخرى","Other"]];
+const PL_STAGES=[["cutF","قص حلوق","Cut frames"],["cutS","قص درف","Cut sashes"],["cutN","قص درف سلك","Cut fly screens"],["cutO","قص باقي القطاعات","Cut other profiles"],["cut","قص (عام)","Cutting"],["corner","قص وتخريم زوايا","Corner cut & punch"],["mill","تفريز وتركيب مسكات","Routing & handles"],["asm","تجميع","Assembly"],["acc","تركيب إكسسوارات","Accessories fitting"],["glz","تركيب زجاج","Glazing"],["pack","تغليف وتحميل","Packing & Loading"],["other","أخرى","Other"]];
 /* production line operations tracked against the take-off of each client */
-const PL_OPS=[["cut","قص","قطعة","حسب قائمة القص (Cutting List)"],["corner","قص وتخريم زوايا","زاوية","زوايا الحلوق والدرف المشطوفة"],["mill","تفريز وتركيب مسكات","درفة","الدرف المتحركة"],["asm","تجميع","شباك","عدد الشبابيك والأبواب"],["acc","تركيب إكسسوارات","شباك","عدد الشبابيك والأبواب"]];
-const PL_RATE_DEF={cut:3,corner:2,mill:12,asm:45,acc:20};
+const PL_OPS=[["cutF","قص حلوق","حلق","كل حلق = عرضين وارتفاعين","Cut frames","frames"],["cutS","قص درف","درفة","الدرف المتحركة والثابتة","Cut sashes","sashes"],["cutN","قص درف سلك","سلك","درف السلك","Cut fly screens","screens"],["cutO","قص باقي القطاعات","قطعة","طبشة، بركلوز، قواطع، كرتن وول","Cut other profiles","pcs"],["corner","قص وتخريم زوايا","زاوية","زوايا الحلوق والدرف","Corner cut & punch","corners"],["mill","تفريز وتركيب مسكات","درفة","الدرف المتحركة","Routing & handles","sashes"],["asm","تجميع","شباك","عدد الشبابيك والأبواب","Assembly","windows"],["acc","تركيب إكسسوارات","شباك","عدد الشبابيك والأبواب","Accessories","windows"]];
+const PL_RATE_DEF={cutF:10,cutS:8,cutN:5,cutO:2,corner:2,mill:12,asm:45,acc:20};
 const PL_UNIT=Object.fromEntries(PL_OPS.map(o=>[o[0],o[2]]));
 const plAddOf=c=>(S.plan.lineAdd||{})[c._id];
-function plSrc(c){if((c.alu||[]).length)return"final";const a=plAddOf(c);if(a&&a.src==="manual"&&a.lock)return"manual";if((c.prelim||[]).some(r=>r.type!=="other"&&N(r.w)>0&&N(r.h)>0))return"pre";if(plQuoteOf(c))return"quote";return"manual"}
+const plHasSrc=(c,k)=>k==="final"?(c.alu||[]).length>0:k==="pre"?(c.prelim||[]).some(r=>r.type!=="other"&&N(r.w)>0&&N(r.h)>0):k==="quote"?!!plQuoteOf(c):true;
+function plSrc(c){const a=plAddOf(c);if(a&&a.lock&&a.src&&plHasSrc(c,a.src))return a.src;if((c.alu||[]).length)return"final";if((c.prelim||[]).some(r=>r.type!=="other"&&N(r.w)>0&&N(r.h)>0))return"pre";if(plQuoteOf(c))return"quote";return"manual"}
 const PL_SRC_L={final:"من المقاسات النهائية",pre:"تقديري من المقاسات الأولية",quote:"تقديري من عرض السعر",manual:"كميات يدوية"};
 function plTotals(c){const src=plSrc(c);if(src==="manual"){const m=(plAddOf(c)||{}).manual||{};return Object.fromEntries(PL_OPS.map(([k])=>[k,Math.max(0,Math.round(N(m[k])))]))}
-  const T=takeoff(c,S.cfg,src==="pre"||src==="quote"?src:undefined);const t={cut:0,corner:0,mill:0,asm:T.units||0,acc:T.units||0};
-  T.perUnit.forEach(d=>{let sash=0;d.pcs.forEach(pc=>{t.cut+=pc.n;if(N(pc.e)>0)t.corner+=pc.n*N(pc.e)/2;if(/درفة/.test(pc.p)&&!/سلك/.test(pc.p))sash+=pc.n});t.mill+=Math.round(sash/4)});
+  const T=takeoff(c,S.cfg,src==="pre"||src==="quote"?src:undefined);const t={cutF:0,cutS:0,cutN:0,cutO:0,corner:0,mill:0,asm:T.units||0,acc:T.units||0};
+  T.perUnit.forEach(d=>{let sash=0,scr=0,fr=false;d.pcs.forEach(pc=>{const nm=String(pc.p);if(N(pc.e)>0)t.corner+=pc.n*N(pc.e)/2;
+      if(/درفة/.test(nm)&&/سلك/.test(nm))scr+=pc.n;else if(/درفة/.test(nm))sash+=pc.n;else if(/حلق/.test(nm))fr=true;else t.cutO+=pc.n});
+    if(fr)t.cutF+=N(d.q)||1;t.cutS+=Math.round(sash/4);t.cutN+=Math.round(scr/4);t.mill+=Math.round(sash/4)});
   t.corner=Math.round(t.corner);return t}
 function plDone(c){const p=S.plan;const adj=(p.prodAdj||{})[c._id]||{};const d={};PL_OPS.forEach(([k])=>d[k]=N(adj[k]));
   p.tasks.forEach(t=>{if(t.clientId!==c._id||!(t.stage in d))return;const q=t.status==="done"?N(t.qty):t.status==="part"?N(t.doneQty):0;d[t.stage]+=q});return d}
-function plLine(){const LDd=S.plan.loaded||{};const AD=S.plan.lineAdd||{};return S.clients.filter(c=>!LDd[c._id]&&c.status!=="ملغي"&&(AD[c._id]||((c.alu||[]).length&&!["مكتمل","عرض سعر"].includes(c.status))||(c.status==="تحت التصنيع"&&plSrc(c)!=="manual"))).map(c=>{const tot=plTotals(c),done=plDone(c);const rates={...PL_RATE_DEF,...(S.plan.rates||{})};
+function plLine(){const LDd=S.plan.loaded||{};const AD=S.plan.lineAdd||{};const HD=S.plan.lineHide||{};return S.clients.filter(c=>!LDd[c._id]&&!HD[c._id]&&c.status!=="ملغي"&&(AD[c._id]||((c.alu||[]).length&&!["مكتمل","عرض سعر"].includes(c.status))||(c.status==="تحت التصنيع"&&plSrc(c)!=="manual"))).map(c=>{const tot=plTotals(c),done=plDone(c);const rates={...PL_RATE_DEF,...(S.plan.rates||{})};
   const ops=PL_OPS.map(([k,l,u])=>{const T=tot[k],D=Math.min(done[k],T||done[k]),R=Math.max(0,T-done[k]);return{k,l,u,T,D,R,mins:R*N(rates[k])}});const mins=sum(ops,o=>o.mins);return{c,ops,mins}}).filter(x=>x.ops.some(o=>o.T>0)||plAddOf(x.c))}
 /* ---- supervisor sheet: remaining work + today's target + loading day ---- */
 function plTgtSVGs(logo){const p=S.plan;const co=CO();const lang=plLang();const ar=lang==="ar";const X1=30,X2=565,W=X2-X1;const d=S.plDate||today();const dd=plD(d);const LD=p.loadDate||{};
-  const LN=plLine().filter(x=>x.ops.some(o=>o.R>0));const OPEN={cut:"Cutting",corner:"Corner cut & punch",mill:"Routing & handles",asm:"Assembly",acc:"Accessories"};const UEN={cut:"pcs",corner:"corners",mill:"sashes",asm:"windows",acc:"windows"};
+  const LN=plLine().filter(x=>x.ops.some(o=>o.R>0));const OPEN=Object.fromEntries(PL_OPS.map(o=>[o[0],o[4]]));const UEN=Object.fromEntries(PL_OPS.map(o=>[o[0],o[5]]));
   const blocks=LN.map(x=>{const ops=x.ops.filter(o=>o.R>0);return{...x,ops,h:44+18+ops.length*20}});
   const pages=[];let cur=[],hh=0;const LIM=560;blocks.forEach(bk=>{if(hh+bk.h>LIM&&cur.length){pages.push(cur);cur=[];hh=0}cur.push(bk);hh+=bk.h+10});pages.push(cur);
   const t=(x,y,str,o={})=>T(x,y,str,o);
@@ -821,7 +825,7 @@ function plLineCard(){const L=plLine();const LDd=S.plan.loaded||{};const done=S.
     <div class="toolbar" style="justify-content:flex-start;margin-top:8px"><button class="primary" data-act="pl-tpdf" ${S.pdfBusy?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"طباعة المتبقي وهدف اليوم للمشرف"}</button><button data-act="pl-tshare" ${S.pdfBusy?"disabled":""}>إرسال لشاهين واتساب</button>${W_?`<button class="ghost" data-act="pl-t2tasks">إضافة أهداف اليوم كمهام في الخطة</button>`:""}<span class="small muted">لغة الورقة: ${plLang()==="ar"?"عربي":"English"} (من زر اللغة تحت)</span></div>
     ${W_?plAddBox():""}
     ${L.length?"":`<p class="muted" style="margin:6px 0">لا توجد مشاريع في خط الإنتاج حالياً. أضف مشروعاً من الأعلى.</p>`}
-    <div class="pl-line">${L.map(({c,ops,mins})=>{const ld=LD[c._id]||"";const left=ld?plWorkdays(d,ld):null;return `<div class="pl-cl"><div class="pl-cl-h"><div><b>${esc(clientTitle(c))}</b> <span class="small muted num">${esc(c.fileNo||"")}</span> <span class="chip ${plSrc(c)==="final"?"ok":plSrc(c)==="manual"?"low":"mid"}">${PL_SRC_L[plSrc(c)]}</span>${plAddOf(c)&&W_?` <button class="ghost small" data-act="pl-rmline" data-id="${esc(c._id)}" title="إزالة من خط الإنتاج">إزالة</button>`:""}</div>
+    <div class="pl-line">${L.map(({c,ops,mins})=>{const ld=LD[c._id]||"";const left=ld?plWorkdays(d,ld):null;return `<div class="pl-cl"><div class="pl-cl-h"><div><b>${esc(clientTitle(c))}</b> <span class="small muted num">${esc(c.fileNo||"")}</span> ${W_?`<select class="pl-src ${plSrc(c)}" data-plsrc="${esc(c._id)}" title="مصدر الكميات">${["final","pre","quote","manual"].filter(k=>plHasSrc(c,k)).map(k=>`<option value="${k}" ${plSrc(c)===k?"selected":""}>${PL_SRC_L[k]}</option>`).join("")}</select>`:`<span class="chip">${PL_SRC_L[plSrc(c)]}</span>`}${W_?` <button class="ghost small" data-act="pl-rmline" data-id="${esc(c._id)}" title="إزالة من خط الإنتاج">${S.confirm==="plrm:"+c._id?"تأكيد الإزالة":"إزالة"}</button>`:""}</div>
       <label class="pl-ld small">يوم التحميل <input type="date" data-plload="${esc(c._id)}" value="${esc(ld)}" ${dis}>${ld?`<span class="chip ${left<=2?"low":""}"><span class="num">${ld<d?"فات":left}</span>${ld<d?"":" يوم عمل"}</span>`:""}</label>
       <span class="small"><b>${fmtH(mins)}</b> <span class="muted">≈ <span class="num">${days(mins).toFixed(1)}</span> يوم</span></span>${W_?(S.confirm==="plld:"+c._id?`<button class="primary small" data-act="pl-loaded" data-id="${esc(c._id)}">تأكيد: تم التحميل</button>`:`<button class="ghost small" data-act="pl-loaded" data-id="${esc(c._id)}">✓ تم التحميل</button>`):""}</div>
       <div class="pl-ops">${ops.map(o=>{const pct=o.T?Math.round(o.D/o.T*100):0;const tg=plTgt(c._id,o.k,o.R,ld);return `<div class="pl-op ${o.R===0&&o.T?"done":""}"><div class="pl-op-t"><span>${esc(o.l)}</span><span class="small muted">${o.R===0&&o.T?"✓ خلص":`<span class="num">${o.D}</span>/<span class="num">${o.T}</span>`}</span></div><div class="pl-bar"><i style="width:${pct}%"></i></div>
@@ -902,11 +906,11 @@ function planView(){
   const nw=S.plNew;const nc=nw.clientId&&plClient(nw.clientId);const groups=nc?plGroups(nc):[];
   const add=W_?`<div class="pl-add"><h4 style="margin:0">+ إضافة مهمة ليوم ${PL_DAYS_AR[plD(d).getDay()]} <span class="num">${d}</span></h4>
     <div class="pl-add-g"><label class="fld">المشروع<select data-pln="clientId">${projOpts(nw.clientId)}</select></label>
-      <label class="fld">المرحلة<select data-pln="stage">${stOpts(nw.stage||"cut")}</select></label>
+      <label class="fld">المرحلة<select data-pln="stage">${stOpts(nw.stage||"cutF")}</select></label>
       <label class="fld" style="grid-column:span 2">البنود المطلوبة<textarea data-pln="items" rows="2" placeholder="مثال: شبابيك سحاب سرايا W1–W12 · قص الحلق والدرف">${esc(nw.items||"")}</textarea></label>
-      <label class="fld">العدد${PL_UNIT[nw.stage||"cut"]?` <span class="muted small">(${PL_UNIT[nw.stage||"cut"]})</span>`:""}<input type="number" data-pln="qty" value="${esc(nw.qty??"")}"></label></div>
+      <label class="fld">العدد${PL_UNIT[nw.stage||"cutF"]?` <span class="muted small">(${PL_UNIT[nw.stage||"cutF"]})</span>`:""}<input type="number" data-pln="qty" value="${esc(nw.qty??"")}"></label></div>
     ${nc?(groups.length?`<div class="pl-gr"><span class="small muted">بنود المشروع (اضغط للإضافة):</span>${groups.map((g,i)=>`<button class="ghost small" data-act="pl-grp" data-i="${i}">${esc(g.name)} <b class="num">× ${g.qty}</b></button>`).join("")}</div>`:`<div class="small muted">لا توجد مقاسات نهائية في ملف هذا المشروع. اكتب البنود يدوياً.</div>`):""}
-    ${(()=>{if(!nc||!PL_UNIT[nw.stage||"cut"])return"";const st=nw.stage||"cut";const x=plLine().find(y=>y.c._id===nc._id);const o=x&&x.ops.find(q=>q.k===st);if(!o||!o.T)return`<div class="small muted">لا توجد مقاسات نهائية لهذا العميل لحساب الباقي.</div>`;return `<div class="pl-gr"><span class="chip ${o.R?"mid":"ok"}">باقي ${esc(o.l)}: <b class="num">${o.R}</b> ${o.u} من <span class="num">${o.T}</span></span>${o.R?`<button class="ghost small" data-act="pl-fillrem" data-n="${o.R}">العدد = الباقي</button>`:""}</div>`})()}
+    ${(()=>{if(!nc||!PL_UNIT[nw.stage||"cutF"])return"";const st=nw.stage||"cutF";const x=plLine().find(y=>y.c._id===nc._id);const o=x&&x.ops.find(q=>q.k===st);if(!o||!o.T)return`<div class="small muted">لا توجد مقاسات نهائية لهذا العميل لحساب الباقي.</div>`;return `<div class="pl-gr"><span class="chip ${o.R?"mid":"ok"}">باقي ${esc(o.l)}: <b class="num">${o.R}</b> ${o.u} من <span class="num">${o.T}</span></span>${o.R?`<button class="ghost small" data-act="pl-fillrem" data-n="${o.R}">العدد = الباقي</button>`:""}</div>`})()}
     <div class="pl-gr"><span class="small muted">العمال:</span>${wChips(nw.workers,"pl-nw")}</div>
     <div class="toolbar" style="justify-content:flex-start"><button class="primary" data-act="pl-add">إضافة المهمة</button></div></div>`:"";
   const undone=tasks.filter(t=>t.status!=="done").length;
@@ -955,10 +959,10 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
   if(a==="pl-addline"){const pk=S.plPick||{};const c=plClient(pk.id);if(!c)return;const has=(c.alu||[]).length,pre=(c.prelim||[]).some(r=>N(r.w)>0&&N(r.h)>0);
     const qq=!has&&!pre&&plQuoteOf(c);let entry={src:has?"final":pre?"pre":qq?"quote":"manual",at:new Date().toISOString()};
     if(!has&&!pre&&!qq){const w=Math.round(N(toLat((document.getElementById("plp-w")||{}).value||"")));if(!(w>0)){toast("اكتب عدد الشبابيك والأبواب");return}const sv=Math.round(N(toLat((document.getElementById("plp-s")||{}).value||"")))||w*2;
-      entry.manual={cut:w*18,corner:w*16,mill:sv,asm:w,acc:w};entry.lock=true}
-    await plSave(q=>{q.lineAdd={...(q.lineAdd||{}),[c._id]:entry};const o={...(q.loaded||{})};delete o[c._id];q.loaded=o});
+      entry.manual={cutF:w,cutS:sv,cutN:w,cutO:w*2,corner:w*4+sv*4+w*4,mill:sv,asm:w,acc:w};entry.lock=true}
+    await plSave(q=>{q.lineAdd={...(q.lineAdd||{}),[c._id]:entry};const o={...(q.loaded||{})};delete o[c._id];q.loaded=o;const h={...(q.lineHide||{})};delete h[c._id];q.lineHide=h});
     S.plPick={};S.plAddOpen=false;toast(`أُضيف «${clientTitle(c)}» لخط الإنتاج${entry.src==="manual"?" بكميات تقديرية، عدّلها من خانة «الإجمالي»":entry.src==="pre"?" بكميات تقديرية من المقاسات الأولية":entry.src==="quote"?" بكميات تقديرية من عرض السعر":""}`,{kind:"ok"});render();return}
-  if(a==="pl-rmline"){const cid=el.dataset.id;if(S.confirm!=="plrm:"+cid){S.confirm="plrm:"+cid;toast("اضغط «إزالة» مرة ثانية للتأكيد",{kind:"info"});return}S.confirm=null;await plSave(q=>{const o={...(q.lineAdd||{})};delete o[cid];q.lineAdd=o},"أُزيل المشروع من خط الإنتاج");return}
+  if(a==="pl-rmline"){const cid=el.dataset.id;if(S.confirm!=="plrm:"+cid){S.confirm="plrm:"+cid;render();return}S.confirm=null;await plSave(q=>{const o={...(q.lineAdd||{})};delete o[cid];q.lineAdd=o;q.lineHide={...(q.lineHide||{}),[cid]:today()}},"أُزيل المشروع من خط الإنتاج. تقدر ترجّعه من «إضافة مشروع»");return}
   if(a==="pl-loaded"){const cid=el.dataset.id;if(S.confirm!=="plld:"+cid){S.confirm="plld:"+cid;render();return}S.confirm=null;const c=plClient(cid);
     await plSave(q=>{q.loaded={...(q.loaded||{}),[cid]:S.plDate||today()}});
     toast(`«${c?clientTitle(c):""}» تم تحميله واختفى من خط الإنتاج`,{kind:"ok",...(c&&S.canWrite&&!["قيد التركيب","مكتمل"].includes(c.status)?{action:{label:"تغيير حالة الملف إلى «قيد التركيب»",fn:()=>write(cid,{status:"قيد التركيب"}).then(()=>toast("تغيّرت حالة الملف إلى «قيد التركيب»"))}}:{})});return}
@@ -973,7 +977,7 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
   if(a==="pl-grp"){const c=plClient(S.plNew.clientId);const g=c&&plGroups(c)[N(el.dataset.i)];if(!g)return;const line=`${g.name} (${plRefs(g.refs)})`;S.plNew.items=S.plNew.items?S.plNew.items+"\n"+line:line;S.plNew.qty=(N(S.plNew.qty)||0)+g.qty;render();return}
   if(a==="pl-add"){const n=S.plNew;if(!n.clientId&&!String(n.items||"").trim()){toast("اختر المشروع أو اكتب البنود");return}
     const d=S.plDate;const ord=Math.max(0,...p.tasks.filter(t=>t.date===d).map(t=>t.order||0))+1;
-    const t={id:uid(),date:d,clientId:n.clientId||"",stage:n.stage||"cut",items:toLat(String(n.items||"")).trim(),qty:n.qty===""||n.qty==null?"":N(n.qty),workers:n.workers||[],status:"plan",order:ord,at:new Date().toISOString()};
+    const t={id:uid(),date:d,clientId:n.clientId||"",stage:n.stage||"cutF",items:toLat(String(n.items||"")).trim(),qty:n.qty===""||n.qty==null?"":N(n.qty),workers:n.workers||[],status:"plan",order:ord,at:new Date().toISOString()};
     S.plNew={clientId:n.clientId,stage:n.stage,workers:n.workers};await plSave(q=>q.tasks.push(t),"أُضيفت المهمة");return}
   if(a==="pl-tw"){const w=el.dataset.w;await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;const l=t.workers||[];t.workers=l.includes(w)?l.filter(x=>x!==w):[...l,w]});return}
   if(a==="pl-up"||a==="pl-dn"){await plSave(q=>{const t=q.tasks.find(x=>x.id===id);if(!t)return;const l=q.tasks.filter(x=>x.date===t.date).sort((x,y)=>(x.order||0)-(y.order||0));l.forEach((x,i)=>x.order=i+1);const i=l.indexOf(t),j=a==="pl-up"?i-1:i+1;if(j<0||j>=l.length)return;[l[i].order,l[j].order]=[l[j].order,l[i].order]});return}
@@ -1001,6 +1005,9 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
 async function planChange(el){
   if(el.dataset.pln!=null){const f=el.dataset.pln;S.plNew[f]=f==="qty"?toLat(el.value):el.value;if(f==="clientId"||f==="stage")render();return}
   if(el.dataset.plpick!=null){S.plPick={id:el.value};S.plAddOpen=true;render();return}
+  if(el.dataset.plsrc!=null){const cid=el.dataset.plsrc,v=el.value;const c=plClient(cid);
+    await plSave(q=>{q.lineAdd=q.lineAdd||{};const a0=q.lineAdd[cid]||{at:new Date().toISOString()};const nx={...a0,src:v,lock:true};
+      if(v==="manual"&&!nx.manual&&c){const t=plTotals(c);nx.manual=t}q.lineAdd[cid]=nx},`مصدر الكميات: ${PL_SRC_L[v]}${v==="manual"?". عدّل الأرقام من خانة «الإجمالي»":""}`);return}
   if(el.dataset.pltot!=null){const [cid,op]=el.dataset.pltot.split("|");const v=Math.max(0,N(toLat(el.value)));await plSave(q=>{q.lineAdd=q.lineAdd||{};const a=q.lineAdd[cid]=q.lineAdd[cid]||{src:"manual"};a.manual={...(a.manual||{}),[op]:v};a.src="manual";a.lock=true});return}
   if(el.dataset.plrem!=null){const [cid,op]=el.dataset.plrem.split("|");const x=plLine().find(y=>y.c._id===cid);const o=x&&x.ops.find(q=>q.k===op);if(!o)return;const nv=Math.max(0,Math.min(o.T,N(toLat(el.value))));
     await plSave(q=>{q.prodAdj=q.prodAdj||{};const cur0=N(((q.prodAdj[cid]||{})[op]));q.prodAdj[cid]={...(q.prodAdj[cid]||{}),[op]:cur0+(o.R-nv)}},`الباقي من «${o.l}» صار ${nv} ${o.u}`);return}
@@ -1021,7 +1028,7 @@ async function planChange(el){
 /* ---- printable daily sheet (A4 portrait) — simple English for the workers ---- */
 const BN_FONT="'Nirmala UI','Vrinda','Shonar Bangla','Noto Sans Bengali','Kohinoor Bangla',sans-serif";
 const TB=(x,y,s,size,anchor="middle",fill="#333")=>`<text x="${sx(x)}" y="${sx(y)}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" font-family="${BN_FONT}">${esc(s)}</text>`;
-const PL_STAGE_EN={cut:"Cutting",corner:"Corner cut & punch",mill:"Routing & handles",asm:"Assembly",glz:"Glass fixing",acc:"Accessories",pack:"Packing & Loading",other:"Other"};
+const PL_STAGE_EN={cutF:"Cut frames",cutS:"Cut sashes",cutN:"Cut fly screens",cutO:"Cut other profiles",cut:"Cutting",corner:"Corner cut & punch",mill:"Routing & handles",asm:"Assembly",glz:"Glass fixing",acc:"Accessories",pack:"Packing & Loading",other:"Other"};
 function plWrap(s,max){const out=[];String(s||"").split("\n").forEach(par=>{let line="";par.split(/\s+/).filter(Boolean).forEach(w=>{if((line+" "+w).trim().length>max&&line){out.push(line);line=w}else line=(line+" "+w).trim()});if(line)out.push(line)});return out.length?out:[""]}
 const plProjEn=c=>{const pe=(S.plan.projEn||{})[c._id];const nm=c.nameEn||(pe&&pe.name)||c.name||"";const pj=c.project?((pe&&pe.project)||c.project):"";return{nm,pj}};
 const plItemsEn=t=>t.itemsEn&&t.itemsSrc===t.items?t.itemsEn:(hasAr(t.items)?(t.itemsEn||t.items):t.items||"");
@@ -3179,7 +3186,7 @@ document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.da
 })();
 document.addEventListener("change",async e=>{
   const el=e.target;onField(e);
-  if(el.dataset&&(el.dataset.plpick!=null||el.dataset.pltot!=null||el.dataset.plrem!=null||el.dataset.pltgt!=null||el.dataset.plload!=null||el.dataset.plrate!=null||el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
+  if(el.dataset&&(el.dataset.plsrc!=null||el.dataset.plpick!=null||el.dataset.pltot!=null||el.dataset.plrem!=null||el.dataset.pltgt!=null||el.dataset.plload!=null||el.dataset.plrate!=null||el.dataset.pl!=null||el.dataset.pln!=null||el.dataset.plw!=null||el.dataset.plsup!=null||el.dataset.plwk!=null)){await planChange(el);return}
   if(el.dataset.sh&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.sh.lastIndexOf("|");const id=el.dataset.sh.slice(0,i),f=el.dataset.sh.slice(i+1);let v=el.value;if(["w","h","qty","rev","fixedH"].includes(f))v=N(v);
     await shopMutate(c,l=>l.map(it=>{if(it.id!==id)return it;const n={...it,[f]:v};if(f==="kind"&&KINDS[v])n.recipe=KINDS[v][2];return n}));return}
   if(el.dataset.ex&&e.type==="change"){const c=cur();if(!c)return;const i=el.dataset.ex.lastIndexOf("|");await exEdit(c,el.dataset.ex.slice(0,i),el.dataset.ex.slice(i+1),el.value);return}
