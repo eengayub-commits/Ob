@@ -2831,7 +2831,8 @@ async function codesPdf(){if(S.pdfBusy)return;S.pdfBusy=true;render();
   S.pdfBusy=false;render()}
 async function quotePdfBlob(q){if(q===S.qd&&S.sample&&S.canWrite&&q.status!=="معتمد"&&Object.keys(qMissingEn(q)).length){try{await qTranslate(true)}catch(e){}}const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
   const co=CO();const stamp=await assetDataUrl(co.stamp),sign=await assetDataUrl(co.signature);const pgs=quoteSVGs(q,logo,stamp,sign);for(let i=0;i<pgs.length;i++){if(i)pdf.addPage("a4","portrait");pdf.addImage(await svgToJpeg(pgs[i],3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
-const qFileName=q=>`عرض-سعر-${q.no}${q.rev?`-R${q.rev}`:""}-${(q.client?.name||"").trim()}.pdf`.replace(/[\\/:*?"<>|]/g,"-");
+/* file name always in English: Quotation (QTG-2026-1606) Majed Al-Ghamdi.pdf */
+const qFileName=q=>{let n=enOf(q.client?.name,q.client?.nameEn)||"";if(!n||hasAr(n))n=arName(q.client?.name||"");n=String(n).split(/\s+-\s+/)[0].trim();return `Quotation (${q.no}${q.rev?`-R${q.rev}`:""}) ${n}.pdf`.replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g," ")};
 
 /* --- quote persistence --- */
 let qSaveT=null,qSaving=Promise.resolve();
