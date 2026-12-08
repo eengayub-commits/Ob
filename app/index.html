@@ -374,6 +374,7 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .qsp-cw{max-width:320px}
 .qsp-auto{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:.88rem}
 .qsp-x{display:grid;gap:6px}.qsp-row{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}@media (max-width:600px){.qsp-row{grid-template-columns:1fr}}
+.qarea{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
 </style>
 
 <div id="app"></div>
@@ -2692,6 +2693,12 @@ function qEnCard(){
 }
 
 /* --- quotation PDF pages (A4 595x842), Arabic with English under every line --- */
+/* total area per family (curtain wall, Royal sliding, awnings, doors, casement, fixed ...) */
+const AREA_FAM=[["cw","واجهات الكارتن وول","Curtain wall façades"],["roy","شبابيك السحاب الرويال","Royal sliding windows"],["sar","شبابيك السحاب السرايا","Saraya sliding windows"],["sdoor","أبواب السحاب","Sliding doors"],["awning","شبابيك القلابات","Top-hung windows"],["pushwin","شبابيك البوش اوت","Push-out windows"],["door","الأبواب المفصلية","Hinged doors"],["casement","شبابيك المفصلات","Casement windows"],["fixed","الشبابيك الثابتة","Fixed windows"],["balustrade","الدرابزين","Balustrades"]];
+function qAreaFam(q){const m={};(q.items||[]).forEach(it=>{if(it.type==="other"||!KINDS[it.type])return;const o=KOPT(it.type);
+    const f=it.type==="slidingdoor"?"sdoor":o.base==="sliding"?((it.sys||defSys(q))==="royal"?"roy":"sar"):o.pushout?"pushwin":o.base==="cw"?"cw":o.base;const L1=qLine(q,it);
+    if(!m[f])m[f]={a:0,n:0};m[f].a+=L1.totalArea;m[f].n+=N(it.qty)||1});
+  return AREA_FAM.filter(([k])=>m[k]&&m[k].a>0).map(([k,ar,en])=>({k,ar,en,a:m[k].a,n:m[k].n}))}
 function quoteSVGs(q,logo,stamp,sign){
   const co=CO();const t=qTotals(q);const pages=[];let s,y;const X1=30,X2=565,W=X2-X1;
   const sp=q.specs||{},spE=q.specsEn||{};
@@ -2766,6 +2773,10 @@ function quoteSVGs(q,logo,stamp,sign){
   s+=`<rect x="${TX}" y="${y+2}" width="${TW}" height="34" rx="4" fill="${QC.teal}"/>`+T(TX+TW-8,y+17,"الإجمالي شامل الضريبة",{size:10.5,anchor:"end",weight:700,fill:"#fff"})+EN(TX+TW-8,y+29,"Grand total incl. VAT",{size:7.4,fill:"#d7e7ef"})+T(TX+8,y+24,`${m2f(t.total)} SAR`,{size:11.5,weight:700,fill:"#fff"});y+=48;
   wrapText(tafqeet(t.total),90).forEach(l=>{s+=T(X2,y,l,{size:9.2,anchor:"end",weight:600,fill:QC.bronze});y+=13});
   wrapText(amountEn(t.total),100).forEach(l=>{s+=EN(X2,y,l,{size:7.8,fill:QC.bronze,weight:600});y+=11});y+=10;
+  {const fam=qAreaFam(q);if(fam.length){ensure(40+fam.length*22);secTitle("إجمالي المساحات","AREA SUMMARY");
+    fam.forEach((f,i)=>{if(i%2===0)s+=`<rect x="${X1}" y="${y}" width="${W}" height="22" fill="${QC.soft}"/>`;
+      s+=T(X2-8,y+11,`إجمالي مساحة ${f.ar}`,{size:9,anchor:"end",weight:600})+EN(X2-8,y+19.5,`Total area of ${f.en.toLowerCase()}`,{size:6.6})+EN(X1+150,y+13,String(f.n),{size:8.4,anchor:"middle",fill:"#333"})+T(X1+150,y+20.5,"وحدة · units",{size:5.6,anchor:"middle",fill:QC.muted})+EN(X1+8,y+15,`${f.a.toFixed(2)} m²`,{size:9.4,weight:700,fill:QC.teal,anchor:"start"})+T(X1+82,y+15,"متر مربع",{size:8,anchor:"start",fill:QC.muted});y+=22});
+    s+=L(X1,y,X2,y,{stroke:QC.line,sw:.6})+T(X2-8,y+15,"إجمالي المساحة الكلية",{size:9.2,anchor:"end",weight:700})+EN(X2-8,y+24,"Grand total area",{size:6.8})+EN(X1+8,y+18,`${sum(fam,f=>f.a).toFixed(2)} m²`,{size:10,weight:700,fill:"#222",anchor:"start"})+T(X1+82,y+18,"متر مربع",{size:8.5,anchor:"start",fill:QC.muted});y+=36}}
   {const secs=qSpecFinal(q);if(secs.length){ensure(60);secTitle("المواصفات الفنية","TECHNICAL SPECIFICATIONS");
     secs.forEach(sec=>{ensure(48);if(sec.ar||sec.en){s+=`<rect x="${X1}" y="${y}" width="${W}" height="20" rx="3" fill="${QC.soft}"/>`+T(X2-8,y+14,sec.ar,{size:9.6,anchor:"end",weight:700,fill:QC.teal})+EN(X1+8,y+14,sec.en,{size:7.8,weight:700,fill:QC.teal,anchor:"start"});y+=26}
       sec.lines.forEach((ln,li)=>{const la=wrapText(ln.ar,92),le=wrapText(ln.en,112);ensure(la.length*12.5+le.length*10+5);
@@ -2883,7 +2894,8 @@ function quoteEditor(){
         <dt>الخصم</dt><dd>${W_?qCell("discount","number","110px"):M(t.disc)}</dd>
         <dt>الصافي قبل الضريبة</dt><dd>${M(t.net)}</dd><dt>ضريبة القيمة المضافة 15%</dt><dd>${M(t.vat)}</dd>
         <dt>الإجمالي شامل الضريبة</dt><dd style="font-size:1.2rem;color:var(--accent)">${M(t.total)}</dd></dl>
-        <p class="small" style="margin:0;color:var(--bronze);font-weight:600">${esc(tafqeet(t.total))}</p></div>
+        <p class="small" style="margin:0;color:var(--bronze);font-weight:600">${esc(tafqeet(t.total))}</p>
+        ${(()=>{const fam=qAreaFam(q);return fam.length?`<dl class="kv qarea">${fam.map(f=>`<dt>إجمالي مساحة ${esc(f.ar)} <span class="small muted">(${f.n})</span></dt><dd class="num">${f.a.toFixed(2)} م²</dd>`).join("")}</dl>`:""})()}</div>
     </div>
     <div class="card"><h3>المواصفات الفنية</h3>
       ${qSpecPanel(q,W_)}
