@@ -1850,7 +1850,7 @@ function exIn(r,f,w,type="text",pre="ex"){let v=r[f];if(type==="number"&&!N(v))v
 async function exEdit(c,id,f,v){
   const XK=exKeys();
   const X=clone(c[XK.e]||{rows:[]});const r=X.rows.find(x=>x.id===id);if(!r)return;
-  r[f]=["w","h","qty"].includes(f)?N(v):toLat(v);if((f==="w"||f==="h")&&N(r.w)>0&&N(r.h)>0){r.unclear=false;r.ok=!!r.ref}X.count=sum(X.rows,x=>x.qty);
+  r[f]=["w","h","qty"].includes(f)?N(v):toLat(v);if(r.unclear||((f==="w"||f==="h")&&N(r.w)>0&&N(r.h)>0)){r.unclear=false;r.ok=true}X.count=sum(X.rows,x=>x.qty);
   await write(c._id,{[XK.e]:X});
 }
 
@@ -3291,6 +3291,7 @@ const onField=e=>{const el=e.target;
     {const fm=/^items\.(\d+)\.floor$/.exec(el.dataset.q);if(fm&&e.type==="change"){const i0=+fm[1],its=S.qd.items||[],prev=flr(el.defaultValue),nv=flr(v);
       if(nv!==prev){for(let k=i0+1;k<its.length;k++){const f=flr(its[k].floor);if(f===""||f===prev)its[k].floor=nv;else break}}}}const mm=/^items\.(\d+)\.(type|sys)$/.exec(el.dataset.q);const itm=mm?S.qd.items[+mm[1]]:null;const oldDef=itm?defPrice(itm.type,itm.sys||defSys(S.qd)):0,oldAdd=itm?defAddon(itm.type):0,oldType=itm?itm.type:"";
     setPath(S.qd,el.dataset.q,v);
+    {const um=/^items\.(\d+)\.(\w+)$/.exec(el.dataset.q);const it0=um&&S.qd.items[+um[1]];if(it0&&it0.unclear){it0.unclear=false;if(typeof it0.desc==="string")it0.desc=it0.desc.replace(/\s*\(رقم غير واضح[^)]*\)/,"").trim();const tr=el.closest("tr");if(tr)tr.classList.remove("unclear")}}
     if(itm&&e.type==="change"){if(mm[2]==="type"){const no=KOPT(itm.type);if(no.unit)itm.pricing="unit";else if(itm.pricing==="unit"&&KOPT(oldType).unit)itm.pricing="m2"}if(!N(itm.price)||N(itm.price)===oldDef)itm.price=defPrice(itm.type,itm.sys||defSys(S.qd));if(!N(itm.addon)||N(itm.addon)===oldAdd)itm.addon=defAddon(itm.type)}
     {const pm=/^items\.(\d+)\.price$/.exec(el.dataset.q);if(pm&&e.type==="change"){const its=S.qd.items||[],src=its[+pm[1]],old=N(el.defaultValue),nv=N(v);
       if(src&&old!==nv&&src.type!=="other"){const sy=src.sys||defSys(S.qd);const hit=its.filter(x=>x!==src&&x.type===src.type&&(x.sys||defSys(S.qd))===sy&&(x.pricing||"m2")===(src.pricing||"m2")&&N(x.price)===old);
@@ -3303,6 +3304,8 @@ const onField=e=>{const el=e.target;
 };
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.num){const v=toLat(el.value).replace(/[^\d.\-]/g,"");if(v!==el.value){let a=null;try{a=el.selectionStart}catch(_){}el.value=v;try{if(a!=null)el.setSelectionRange(Math.min(a,v.length),Math.min(a,v.length))}catch(_){}}}},true);
 document.addEventListener("input",onField);
+/* a field highlighted in yellow (missing / to check) turns white as soon as it is filled */
+document.addEventListener("input",e=>{const el=e.target;if(!el||!el.closest)return;const f=el.closest(".fld.need,.fld.miss");if(f){const ok=String(el.value||"").trim()!=="";f.classList.toggle("need",!ok);f.classList.toggle("miss",!ok);const b=f.querySelector("span>b.neg");if(b)b.style.display=ok?"none":""}const tr=el.closest("tr.unclear");if(tr&&el.dataset&&(el.dataset.q||el.dataset.ex))tr.classList.remove("unclear")},true);
 document.addEventListener("input",e=>{const el=e.target;if(el&&(el.id==="plp-w"||el.id==="plp-s")){S.plPick={...(S.plPick||{}),[el.id==="plp-w"?"w":"s"]:el.value};return}if(!el||!el.dataset||el.tagName==="SELECT")return;if(el.dataset.pl!=null&&el.type!=="date")S.plEd[el.dataset.pl]=el.value;else if(el.dataset.pln!=null)S.plNew[el.dataset.pln]=el.value;else if(el.dataset.plw!=null)S.plW[el.dataset.plw]=el.value});
 document.addEventListener("input",e=>{if(e.target&&e.target.id==="exc-in")S.excDraft=e.target.value;if(e.target&&e.target.id==="cc-in")S.ccDraft=e.target.value});
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.ib&&el.tagName!=="SELECT"){const i=el.dataset.ib.lastIndexOf("|");(S.draft["ib:"+el.dataset.ib.slice(0,i)]=S.draft["ib:"+el.dataset.ib.slice(0,i)]||{})[el.dataset.ib.slice(i+1)]=toLat(el.value)}});
