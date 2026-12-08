@@ -369,6 +369,10 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .pl-other summary{cursor:pointer}
 .qvilla{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--surface-2);cursor:pointer}.qvilla input{width:18px;height:18px}
 .qserial{font-weight:700;color:var(--muted);text-align:center;min-width:28px}
+.qsp{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+.qsp-h{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.qsp-mk{min-width:220px}.qsp-eq{display:flex;gap:6px;align-items:center;cursor:pointer}
+.qsp-auto{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:.88rem}
+.qsp-x{display:grid;gap:6px}.qsp-row{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}@media (max-width:600px){.qsp-row{grid-template-columns:1fr}}
 </style>
 
 <div id="app"></div>
@@ -2448,6 +2452,45 @@ const SPEC_DEFAULT=`# الألمنيوم | ALUMINIUM
 ضمان لمدة 10 سنوات ضد تبخير أو تغيّر لون الزجاج من مصنع الزجاج | 10-year warranty against glass fogging or discolouration, by the glass manufacturer
 ضمان لمدة 10 سنوات ضد تقشير أو تغيّر لون الألمنيوم من مصنع الألمنيوم | 10-year warranty against peeling or discolouration of aluminium, by the aluminium manufacturer
 ضمان لمدة سنة ضد عيوب التصنيع والتركيب فقط، ولا يشمل سوء الاستخدام | 1-year warranty against manufacturing and installation defects only, excluding misuse`;
+/* aluminium system lines follow the item types in the quotation + extra lines + extruder company */
+const ALU_MAKERS=[["الوبكو","ALUPCO"],["التيسير","AL-TAISEER"],["بلكسكو","BALEXCO"],["انترناشونال","INTERNATIONAL"]];
+const SPEC_BY_GROUP={
+  roy_slide:["قطاع شبابيك السحاب رويال مقاس 12 سم سماكة 2 مم، عبارة عن مجريين","Royal sliding window profile 12 cm, 2 mm thick, double track"],
+  roy_slide_fix:["قطاع شبابيك السحاب رويال مع ثابت مقاس 12 سم سماكة 2 مم","Royal sliding windows with fixed panel, 12 cm, 2 mm thick"],
+  sar_slide:["قطاع شبابيك السحاب سرايا مقاس 10 سم سماكة 1.5 مم","Saraya sliding window profile 10 cm, 1.5 mm thick"],
+  sar_slide_fix:["قطاع شبابيك السحاب سرايا مع ثابت مقاس 10 سم سماكة 1.5 مم","Saraya sliding windows with fixed panel, 10 cm, 1.5 mm thick"],
+  cw:["قطاع الكارتن وول (ترانزوم) SG-50 مقاس 9.5 × 5 سم، سماكة الأجناب 2.2 مم وسماكة القاعدة 3 مم","Curtain wall (transom) profile SG-50, 9.5 × 5 cm, side walls 2.2 mm, base 3 mm"],
+  cwpush:["فتحات البوش اوت في الكارتن وول: حلق ودرفة متحرك كارتن وول مع أذرعة استركشر","Push-out vents in curtain wall: vent frame and sash with friction stays"],
+  cwdoor:["أبواب الكارتن وول: درفة باب 6 سم سماكة 2 مم ضمن الواجهة","Curtain wall doors: 6 cm door leaf, 2 mm, within the façade"],
+  pushout:["شبابيك البوش اوت: حلق ودرفة متحرك كارتن وول تفتح للخارج","Push-out windows: curtain wall vent frame and sash, opening outwards"],
+  awning:["قطاع شبابيك القلاب: حلق بوكس 10.5 سم سماكة 1.5 مم مع درفة 4.5 سم سماكة 1.5 مم","Top-hung windows: box frame 10.5 cm, 1.5 mm, with 4.5 cm sash, 1.5 mm"],
+  awning_fix:["قطاع شبابيك القلاب مع الثابت: حلق بوكس 10.5 سم سماكة 1.5 مم مع درفة 4.5 سم سماكة 1.5 مم","Top-hung windows with fixed panel: box frame 10.5 cm, 1.5 mm, with 4.5 cm sash, 1.5 mm"],
+  fixed:["قطاع الشبابيك الثابتة: حلق بوكس 10.5 سم سماكة 1.5 مم","Fixed windows: box frame 10.5 cm, 1.5 mm thick"],
+  casement:["قطاع الشبابيك المفصلية: حلق بوكس 10.5 سم سماكة 1.5 مم مع درفة 4.5 سم سماكة 1.5 مم","Casement windows: box frame 10.5 cm, 1.5 mm, with 4.5 cm sash, 1.5 mm"],
+  door:["قطاع الأبواب المفصلية: حلق بوكس 10.5 سم سماكة 2 مم مع درفة 6 سم سماكة 2 مم","Hinged doors: box frame 10.5 cm, 2 mm, with 6 cm leaf, 2 mm"],
+  slidingdoor:["قطاع أبواب السحاب: رويال 12 سم سماكة 2 مم","Sliding doors: Royal 12 cm profile, 2 mm"],
+  balustrade:["درابزين زجاج 12 مم سيكوريت مع قطاعات ألمنيوم","12 mm tempered glass balustrade with aluminium profiles"]};
+function qSpecGroups(q){const out=[];(q.items||[]).forEach(it=>{if(it.type==="other"||!KINDS[it.type])return;const o=KOPT(it.type);let g=it.type==="slidingdoor"?"slidingdoor":priceGroup(it.type,it.sys||defSys(q));
+    const add=k=>{if(SPEC_BY_GROUP[k]&&!out.includes(k))out.push(k)};add(g);if(o.base==="cw"&&o.cw==="pushout")add("cwpush");if(o.base==="cw"&&(o.cw==="door"||o.cw==="swing"))add("cwdoor")});return out}
+function qMaker(q){const m=ALU_MAKERS.find(x=>x[0]===q.aluMaker);return m||ALU_MAKERS[0]}
+function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);const custom=String(q.specText||"").trim();
+  let alu=secs.find(x=>/الألمنيوم|ALUMINIUM/i.test(x.ar+x.en));if(!alu){alu={ar:"الألمنيوم",en:"ALUMINIUM",lines:[]};secs.unshift(alu)}
+  const makerLine={ar:`جميع قطاعات الألمنيوم سحب شركة ${mk[0]}${q.aluMakerEq===false?"":" أو ما يعادلها"}`,en:`All aluminium profiles extruded by ${mk[1]}${q.aluMakerEq===false?"":" or equivalent"}`};
+  if(!custom&&(q.items||[]).some(it=>KINDS[it.type])){alu.lines=[makerLine,...qSpecGroups(q).map(k=>({ar:SPEC_BY_GROUP[k][0],en:SPEC_BY_GROUP[k][1]}))]}
+  else{const i=alu.lines.findIndex(l=>/سحب|extruded/i.test(l.ar+l.en));if(i>=0)alu.lines[i]=makerLine;else alu.lines.unshift(makerLine)}
+  (q.specAluExtra||[]).filter(l=>String(l.ar||l.en||"").trim()).forEach(l=>alu.lines.push({ar:l.ar||"",en:l.en||""}));
+  const gx=(q.specGlassExtra||[]).filter(l=>String(l.ar||l.en||"").trim());if(gx.length){let gl=secs.find(x=>/الزجاج|GLASS/i.test(x.ar+x.en));if(!gl){gl={ar:"الزجاج",en:"GLASS",lines:[]};secs.splice(1,0,gl)}gx.forEach(l=>gl.lines.push({ar:l.ar||"",en:l.en||""}))}
+  return secs}
+function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const custom=String(q.specText||"").trim();
+  const extra=(key,title,ph)=>`<div class="qsp-x"><b class="small">${title}</b>${(q[key]||[]).map((l,i)=>`<div class="qsp-row"><input data-q="${key}.${i}.ar" value="${esc(l.ar||"")}" placeholder="${esc(ph[0])}" ${W_?"":"disabled"}><input data-q="${key}.${i}.en" dir="ltr" value="${esc(l.en||"")}" placeholder="${esc(ph[1])}" ${W_?"":"disabled"}>${W_?`<button class="ghost danger small" data-act="q-spx-del" data-k="${key}" data-i="${i}" aria-label="حذف السطر">حذف</button>`:""}</div>`).join("")}
+    ${W_?`<button class="ghost small" data-act="q-spx-add" data-k="${key}">+ إضافة سطر</button>`:""}</div>`;
+  return `<div class="qsp"><div class="qsp-h"><b>نظام الألمنيوم</b><label class="fld qsp-mk">شركة سحب الألمنيوم<select data-q="aluMaker" ${W_?"":"disabled"}>${ALU_MAKERS.map(([a,e])=>`<option value="${a}" ${mk[0]===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
+      <label class="small qsp-eq" data-act="q-mk-eq"><input type="checkbox" ${q.aluMakerEq===false?"":"checked"} tabindex="-1"> «أو ما يعادلها»</label></div>
+    ${custom?`<p class="small muted" style="margin:0">أنت معدّل نص المواصفات يدوياً لهذا العرض، فالبنود ما تنضاف تلقائياً. اضغط «الرجوع للمواصفات العامة» تحت ليرجع التلقائي.</p>`:
+      `<ul class="qsp-auto">${groups.length?groups.map(k=>`<li>${esc(SPEC_BY_GROUP[k][0])}<span class="small muted" dir="ltr"> ${esc(SPEC_BY_GROUP[k][1])}</span></li>`).join(""):`<li class="muted">أضف بنود للعرض وتطلع مواصفات قطاعاتها هنا تلقائياً.</li>`}</ul><p class="small muted" style="margin:0">سطر لكل نوع في البنود (<span class="num">${groups.length}</span>)، ويتحدّث تلقائياً لما تضيف أو تغيّر نوع بند.</p>`}
+    ${extra("specAluExtra","أسطر إضافية لنظام الألمنيوم",["مثال: قطاع الأبواب الرئيسية حلق 12 سم سماكة 2.5 مم","Example: main doors 12 cm frame, 2.5 mm"])}
+    <b>نظام الزجاج</b>
+    ${extra("specGlassExtra","أسطر إضافية لنظام الزجاج",["مثال: زجاج الحمامات سانديلاست 6 مم","Example: bathrooms 6 mm sandblasted glass"])}</div>`}
 function parseSpecs(txt){const secs=[];let cur=null;String(txt||"").split(/\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
   if(l.startsWith("#")){const [a,e]=l.slice(1).split("|").map(x=>x.trim());cur={ar:a||"",en:e||"",lines:[]};secs.push(cur);return}
   const i=l.indexOf(" | ");const ar=i>=0?l.slice(0,i).trim():l,en=i>=0?l.slice(i+3).trim():"";if(!cur){cur={ar:"",en:"",lines:[]};secs.push(cur)}cur.lines.push({ar,en})});return secs}
@@ -2689,7 +2732,7 @@ function quoteSVGs(q,logo,stamp,sign){
   s+=`<rect x="${TX}" y="${y+2}" width="${TW}" height="34" rx="4" fill="${QC.teal}"/>`+T(TX+TW-8,y+17,"الإجمالي شامل الضريبة",{size:10.5,anchor:"end",weight:700,fill:"#fff"})+EN(TX+TW-8,y+29,"Grand total incl. VAT",{size:7.4,fill:"#d7e7ef"})+T(TX+8,y+24,`${m2f(t.total)} SAR`,{size:11.5,weight:700,fill:"#fff"});y+=48;
   wrapText(tafqeet(t.total),90).forEach(l=>{s+=T(X2,y,l,{size:9.2,anchor:"end",weight:600,fill:QC.bronze});y+=13});
   wrapText(amountEn(t.total),100).forEach(l=>{s+=EN(X2,y,l,{size:7.8,fill:QC.bronze,weight:600});y+=11});y+=10;
-  {const secs=parseSpecs(qSpecText(q));if(secs.length){ensure(60);secTitle("المواصفات الفنية","TECHNICAL SPECIFICATIONS");
+  {const secs=qSpecFinal(q);if(secs.length){ensure(60);secTitle("المواصفات الفنية","TECHNICAL SPECIFICATIONS");
     secs.forEach(sec=>{ensure(48);if(sec.ar||sec.en){s+=`<rect x="${X1}" y="${y}" width="${W}" height="20" rx="3" fill="${QC.soft}"/>`+T(X2-8,y+14,sec.ar,{size:9.6,anchor:"end",weight:700,fill:QC.teal})+EN(X1+8,y+14,sec.en,{size:7.8,weight:700,fill:QC.teal,anchor:"start"});y+=26}
       sec.lines.forEach((ln,li)=>{const la=wrapText(ln.ar,92),le=wrapText(ln.en,112);ensure(la.length*12.5+le.length*10+5);
         la.forEach((l,k)=>{s+=T(X2-(k?20:8),y+3,(k?"":"•  ")+l,{size:8.8,anchor:"end"});y+=12.5});le.forEach(l=>{s+=EN(X2-20,y,l,{size:7.2});y+=10});y+=4});y+=4});
@@ -2809,6 +2852,7 @@ function quoteEditor(){
         <p class="small" style="margin:0;color:var(--bronze);font-weight:600">${esc(tafqeet(t.total))}</p></div>
     </div>
     <div class="card"><h3>المواصفات الفنية</h3>
+      ${qSpecPanel(q,W_)}
       <details ${S.openSpecTxt?"open":""} data-spectxt="1"><summary class="small" style="cursor:pointer;font-weight:600">نص المواصفات في العرض (الألمنيوم، الزجاج، الدهان، السيليكون، الإكسسوارات، الضمانات)</summary>
         <p class="small muted" style="margin:6px 0">يُؤخذ من الإعدادات. تعديله هنا يخص هذا العرض فقط. السطر اللي يبدأ بـ # عنوان قسم، وكل سطر: العربي | English.</p>
         <textarea id="qf-specText" data-q="specText" rows="12" ${W_?"":"disabled"} placeholder="${esc(S.cfg.specText||SPEC_DEFAULT)}">${esc(q.specText||"")}</textarea>
@@ -2967,6 +3011,9 @@ async function act(el){
     if(a==="q-terms-reset"){q.terms=Q_TERMS;render();qScheduleSave();return}
     if(a==="q-sheet-read"){qSheetRead();return}
     if(a==="q-translate"){qTranslate();return}
+    if(a==="q-spx-add"){const k=el.dataset.k;q[k]=[...(q[k]||[]),{ar:"",en:""}];render();qScheduleSave();setTimeout(()=>{const n=document.querySelector(`[data-q="${k}.${q[k].length-1}.ar"]`);n&&n.focus()},30);return}
+    if(a==="q-spx-del"){const k=el.dataset.k;q[k]=(q[k]||[]).filter((_,i)=>i!==+el.dataset.i);render();qScheduleSave();return}
+    if(a==="q-mk-eq"){q.aluMakerEq=q.aluMakerEq===false?true:false;render();qScheduleSave();return}
     if(a==="q-spec-copy"){q.specText=S.cfg.specText||SPEC_DEFAULT;S.openSpecTxt=true;render();qScheduleSave();return}
     if(a==="q-spec-reset"){q.specText="";render();qScheduleSave();return}
     if(a==="q-delsel"){if(!S.qsel.size)return;if(S.confirm!=="q-delsel"){S.confirm="q-delsel";render();clearTimeout(act._t);act._t=setTimeout(()=>{S.confirm=null;render()},5000);return}
