@@ -2500,6 +2500,7 @@ function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);co
   {const sm=SIL_MAKERS.find(x=>x[0]===q.silMaker)||SIL_MAKERS[0];const st=q.silType||"GP";
     let sc=secs.find(x=>/السيليكون|SILICONE/i.test(x.ar+x.en));if(!sc){sc={ar:"السيليكون",en:"SILICONE",lines:[]};secs.splice(Math.min(3,secs.length),0,sc)}
     sc.lines=[{ar:`سيليكون من شركة ${sm[0]} نوع ${st}، مانع لتسرب الغبار والمياه`,en:`Silicone by ${sm[1]}, type ${st}, dust and water tight`}]}
+  const LE=q.specLineEn||{};secs.forEach(sec=>{if(!sec.en&&LE[sec.ar])sec.en=LE[sec.ar];sec.lines.forEach(l=>{if(!String(l.en||"").trim()&&LE[l.ar])l.en=LE[l.ar]})});
   return secs}
 function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const custom=String(q.specText||"").trim();
   const extra=(key,title,ph)=>`<div class="qsp-x"><b class="small">${title}</b>${(q[key]||[]).map((l,i)=>`<div class="qsp-row"><input data-q="${key}.${i}.ar" value="${esc(l.ar||"")}" placeholder="${esc(ph[0])}" ${W_?"":"disabled"}><input data-q="${key}.${i}.en" dir="ltr" value="${esc(l.en||"")}" placeholder="${esc(ph[1])}" ${W_?"":"disabled"}>${W_?`<button class="ghost danger small" data-act="q-spx-del" data-k="${key}" data-i="${i}" aria-label="حذف السطر">حذف</button>`:""}</div>`).join("")}
@@ -2656,6 +2657,8 @@ function qMissingEn(q){const m={};const c=q.client||{};
   if(!qTermsEn(q)&&String(q.terms||"").trim())m.terms=q.terms;
   if(hasAr(q.notes)&&!q.notesEn)m.notes=q.notes;
   if(hasAr(q.preparedBy)&&!q.preparedByEn)m.preparedBy=q.preparedBy;if(hasAr(q.preparedRole)&&!q.preparedRoleEn)m.preparedRole=q.preparedRole;
+  try{let n=0;qSpecFinal(q).forEach(sec=>{if(hasAr(sec.ar)&&!String(sec.en||"").trim())m["sl."+(n++)]=sec.ar;sec.lines.forEach(l=>{if(hasAr(l.ar)&&!String(l.en||"").trim())m["sl."+(n++)]=l.ar})})}catch(e){}
+  (q.items||[]).forEach(it=>{if(it.type==="other"&&hasAr(it.desc)&&!it.descEn)m["item."+it.id]=it.desc});
   return m}
 async function qTranslate(silent){
   const q=S.qd;if(!q)return;const m=qMissingEn(q);if(!Object.keys(m).length){if(!silent)toast("كل النصوص لها ترجمة إنجليزية");return}
@@ -2670,6 +2673,7 @@ ${JSON.stringify(m)}`,{modelTier:"default"});
     (q.items||[]).forEach(it=>{if(g("item."+it.id)){it.descEn=g("item."+it.id);n++}});
     q.specsEn=q.specsEn||{};Object.keys(q.specs||{}).forEach(k=>{if(g("spec."+k)){q.specsEn[k]=g("spec."+k);n++}});
     (q.payTerms||[]).forEach((p,i)=>{if(g("pay."+i)){p.labelEn=g("pay."+i);n++}});
+    q.specLineEn=q.specLineEn||{};Object.keys(m).filter(k=>k.startsWith("sl.")).forEach(k=>{if(g(k)){q.specLineEn[m[k]]=g(k);n++}});
     if(g("terms")){q.termsEn=g("terms");n++}if(g("notes")){q.notesEn=g("notes");n++}if(g("preparedBy")){q.preparedByEn=g("preparedBy");n++}if(g("preparedRole")){q.preparedRoleEn=g("preparedRole");n++}
     S.ex[key]={busy:false};render();qScheduleSave();if(!silent)toast(`تُرجم ${n} نص. راجع النصوص الإنجليزية وعدّل أي كلمة إذا تحتاج.`);
   }catch(e){S.ex[key]={busy:false};render();if(!silent)toast(sampleErr(e))}
@@ -2812,7 +2816,7 @@ async function codesPdf(){if(S.pdfBusy)return;S.pdfBusy=true;render();
   try{const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});pdf.addImage(await svgToJpeg(codesSVG(logo),3.5,595,842),"JPEG",0,0,210,297);
     const b=pdf.output("blob");if(S.downloads)await S.downloads.save({filename:"جدول-رموز-البنود-والأدوار.pdf",data:b});else toast("التنزيل غير متاح هنا")}catch(e){if(!(e&&e.code==="declined"))toast("تعذّر إنشاء ملف PDF")}
   S.pdfBusy=false;render()}
-async function quotePdfBlob(q){const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
+async function quotePdfBlob(q){if(q===S.qd&&S.sample&&S.canWrite&&q.status!=="معتمد"&&Object.keys(qMissingEn(q)).length){try{await qTranslate(true)}catch(e){}}const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
   const co=CO();const stamp=await assetDataUrl(co.stamp),sign=await assetDataUrl(co.signature);const pgs=quoteSVGs(q,logo,stamp,sign);for(let i=0;i<pgs.length;i++){if(i)pdf.addPage("a4","portrait");pdf.addImage(await svgToJpeg(pgs[i],3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
 const qFileName=q=>`عرض-سعر-${q.no}${q.rev?`-R${q.rev}`:""}-${(q.client?.name||"").trim()}.pdf`.replace(/[\\/:*?"<>|]/g,"-");
 
