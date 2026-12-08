@@ -3297,6 +3297,10 @@ const onField=e=>{const el=e.target;
     return}
   if(el.dataset&&el.dataset.s&&S.cfgDraft){setPath(S.cfgDraft,el.dataset.s,el.value);if(e.type==="change")render();return}
   if(el.dataset&&el.dataset.q&&S.qd){if(el.tagName==="SELECT"&&e.type!=="change")return;let v=el.value;if(/\.floor$/.test(el.dataset.q))v=v.toUpperCase();
+    {const rm=/^items\.(\d+)\.ref$/.exec(el.dataset.q);if(rm&&e.type==="change"){const i0=+rm[1],its=S.qd.items||[],nv=toLat(String(v||"")).trim();const m=/^(.*?)(\d+)$/.exec(nv);
+      if(m&&nv!==toLat(String(el.defaultValue||"")).trim()){const pre=m[1];let cur=N(m[2]);const pad=m[2].length>1&&m[2].startsWith("0")?m[2].length:0;const fmt=n=>pre+(pad?String(n).padStart(pad,"0"):String(n));
+        for(let k=i0+1;k<its.length;k++){const r=toLat(String(its[k].ref||"")).trim();const ch=/^(?:.*?)(\d+)([A-Za-z])$/.exec(r);if(ch)its[k].ref=fmt(cur)+ch[2].toUpperCase();else{cur++;its[k].ref=fmt(cur)}}
+        v=nv}}}
     {const vm=/^items\.(\d+)\.villa$/.exec(el.dataset.q);if(vm&&e.type==="change"){const i0=+vm[1],its=S.qd.items||[],prev=toLat(String(el.defaultValue||"")).trim(),nv=toLat(String(v||"")).trim();
       if(nv&&nv!==prev){for(let k=i0+1;k<its.length;k++){const f=toLat(String(its[k].villa||"")).trim();if(f===""||f===prev)its[k].villa=nv;else break}}}}
     {const fm=/^items\.(\d+)\.floor$/.exec(el.dataset.q);if(fm&&e.type==="change"){const i0=+fm[1],its=S.qd.items||[],prev=flr(el.defaultValue),nv=flr(v);
