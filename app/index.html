@@ -371,6 +371,7 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .qserial{font-weight:700;color:var(--muted);text-align:center;min-width:28px}
 .qsp{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
 .qsp-h{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.qsp-mk{min-width:220px}.qsp-eq{display:flex;gap:6px;align-items:center;cursor:pointer}
+.qsp-cw{max-width:320px}
 .qsp-auto{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:.88rem}
 .qsp-x{display:grid;gap:6px}.qsp-row{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}@media (max-width:600px){.qsp-row{grid-template-columns:1fr}}
 </style>
@@ -2453,6 +2454,7 @@ const SPEC_DEFAULT=`# الألمنيوم | ALUMINIUM
 ضمان لمدة 10 سنوات ضد تقشير أو تغيّر لون الألمنيوم من مصنع الألمنيوم | 10-year warranty against peeling or discolouration of aluminium, by the aluminium manufacturer
 ضمان لمدة سنة ضد عيوب التصنيع والتركيب فقط، ولا يشمل سوء الاستخدام | 1-year warranty against manufacturing and installation defects only, excluding misuse`;
 /* aluminium system lines follow the item types in the quotation + extra lines + extruder company */
+const CW_DEPTHS=["5.5","7.5","9.5","12.5","14.5","17.5","19.5"];
 const GLASS_SRC=[["الجارديان (سعودي أمريكي)","Guardian (Saudi-American)"],["العبيكان (سعودي)","Obeikan (Saudi)"],["سان جوبان (فرنسي)","Saint-Gobain (French)"],["بيلكنجتون (بريطاني)","Pilkington (British)"]];
 const ALU_MAKERS=[["الوبكو","ALUPCO"],["التيسير","AL-TAISEER"],["بلكسكو","BALEXCO"],["انترناشونال","INTERNATIONAL"]];
 const SPEC_BY_GROUP={
@@ -2477,8 +2479,9 @@ function qMaker(q){const m=ALU_MAKERS.find(x=>x[0]===q.aluMaker);return m||ALU_M
 function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);const custom=String(q.specText||"").trim();
   let alu=secs.find(x=>/الألمنيوم|ALUMINIUM/i.test(x.ar+x.en));if(!alu){alu={ar:"الألمنيوم",en:"ALUMINIUM",lines:[]};secs.unshift(alu)}
   const makerLine={ar:`جميع قطاعات الألمنيوم سحب شركة ${mk[0]}${q.aluMakerEq===false?"":" أو ما يعادلها"}`,en:`All aluminium profiles extruded by ${mk[1]}${q.aluMakerEq===false?"":" or equivalent"}`};
-  if(!custom&&(q.items||[]).some(it=>KINDS[it.type])){alu.lines=[makerLine,...qSpecGroups(q).map(k=>({ar:SPEC_BY_GROUP[k][0],en:SPEC_BY_GROUP[k][1]}))]}
-  else{const i=alu.lines.findIndex(l=>/سحب|extruded/i.test(l.ar+l.en));if(i>=0)alu.lines[i]=makerLine;else alu.lines.unshift(makerLine)}
+  const cwD=CW_DEPTHS.includes(String(q.cwDepth))?String(q.cwDepth):"9.5";const dep=t=>t.replace("9.5 × 5",cwD+" × 5");
+  if(!custom&&(q.items||[]).some(it=>KINDS[it.type])){alu.lines=[makerLine,...qSpecGroups(q).map(k=>({ar:dep(SPEC_BY_GROUP[k][0]),en:dep(SPEC_BY_GROUP[k][1])}))]}
+  else{alu.lines=alu.lines.map(l=>/SG-50/.test(l.ar+l.en)?{ar:dep(l.ar),en:dep(l.en)}:l);const i=alu.lines.findIndex(l=>/سحب|extruded/i.test(l.ar+l.en));if(i>=0)alu.lines[i]=makerLine;else alu.lines.unshift(makerLine)}
   (q.specAluExtra||[]).filter(l=>String(l.ar||l.en||"").trim()).forEach(l=>alu.lines.push({ar:l.ar||"",en:l.en||""}));
   const gx=(q.specGlassExtra||[]).filter(l=>String(l.ar||l.en||"").trim());const gsrc=GLASS_SRC.find(x=>x[0]===q.glassSrc)||(q.glassSrc?[q.glassSrc,q.glassSrcEn||q.glassSrc]:null);const gname=String(q.glassName||"").trim();
   if(gx.length||gsrc||gname){let gl=secs.find(x=>/الزجاج|GLASS/i.test(x.ar+x.en));if(!gl){gl={ar:"الزجاج",en:"GLASS",lines:[]};secs.splice(1,0,gl)}
@@ -2491,8 +2494,9 @@ function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const c
     ${W_?`<button class="ghost small" data-act="q-spx-add" data-k="${key}">+ إضافة سطر</button>`:""}</div>`;
   return `<div class="qsp"><div class="qsp-h"><b>نظام الألمنيوم</b><label class="fld qsp-mk">شركة سحب الألمنيوم<select data-q="aluMaker" ${W_?"":"disabled"}>${ALU_MAKERS.map(([a,e])=>`<option value="${a}" ${mk[0]===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
       <label class="small qsp-eq" data-act="q-mk-eq"><input type="checkbox" ${q.aluMakerEq===false?"":"checked"} tabindex="-1"> «أو ما يعادلها»</label></div>
+    ${custom&&/SG-50/.test(qSpecText(q))?`<label class="fld qsp-mk qsp-cw">قطاع الكارتن وول (ترانزوم SG-50) — المقاس<select data-q="cwDepth" ${W_?"":"disabled"}>${CW_DEPTHS.map(d=>`<option value="${d}" ${String(q.cwDepth||"9.5")===d?"selected":""}>${d} سم</option>`).join("")}</select></label>`:""}
     ${custom?`<p class="small muted" style="margin:0">أنت معدّل نص المواصفات يدوياً لهذا العرض، فالبنود ما تنضاف تلقائياً. اضغط «الرجوع للمواصفات العامة» تحت ليرجع التلقائي.</p>`:
-      `<ul class="qsp-auto">${groups.length?groups.map(k=>`<li>${esc(SPEC_BY_GROUP[k][0])}<span class="small muted" dir="ltr"> ${esc(SPEC_BY_GROUP[k][1])}</span></li>`).join(""):`<li class="muted">أضف بنود للعرض وتطلع مواصفات قطاعاتها هنا تلقائياً.</li>`}</ul><p class="small muted" style="margin:0">سطر لكل نوع في البنود (<span class="num">${groups.length}</span>)، ويتحدّث تلقائياً لما تضيف أو تغيّر نوع بند.</p>`}
+      `<ul class="qsp-auto">${groups.length?groups.map(k=>{const d=t=>t.replace("9.5 × 5",(CW_DEPTHS.includes(String(q.cwDepth))?String(q.cwDepth):"9.5")+" × 5");return `<li>${esc(d(SPEC_BY_GROUP[k][0]))}<span class="small muted" dir="ltr"> ${esc(d(SPEC_BY_GROUP[k][1]))}</span></li>`}).join(""):`<li class="muted">أضف بنود للعرض وتطلع مواصفات قطاعاتها هنا تلقائياً.</li>`}</ul>${groups.includes("cw")||groups.includes("cwpush")||groups.includes("cwdoor")?`<label class="fld qsp-mk qsp-cw">قطاع الكارتن وول (ترانزوم SG-50) — المقاس<select data-q="cwDepth" ${W_?"":"disabled"}>${CW_DEPTHS.map(d=>`<option value="${d}" ${String(q.cwDepth||"9.5")===d?"selected":""}>${d} سم</option>`).join("")}</select></label>`:""}<p class="small muted" style="margin:0">سطر لكل نوع في البنود (<span class="num">${groups.length}</span>)، ويتحدّث تلقائياً لما تضيف أو تغيّر نوع بند.</p>`}
     ${extra("specAluExtra","أسطر إضافية لنظام الألمنيوم",["مثال: قطاع الأبواب الرئيسية حلق 12 سم سماكة 2.5 مم","Example: main doors 12 cm frame, 2.5 mm"])}
     <b>نظام الزجاج</b>
     <div class="qsp-h"><label class="fld qsp-mk">مصدر ونوع الزجاج<select data-q="glassSrc" ${W_?"":"disabled"}><option value="">— حسب المواصفات العامة —</option>${GLASS_SRC.map(([a,e])=>`<option value="${a}" ${q.glassSrc===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
