@@ -3272,10 +3272,12 @@ window.addEventListener("keydown",e=>{
   else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
     if(el.tagName==="SELECT"||["date","time","datetime-local","month"].includes(el.type))return;
     const ltr=getComputedStyle(el).direction==="ltr";
-    try{if(el.dataset&&el.dataset.num)throw 0;const n=el.value.length,a=el.selectionStart,b=el.selectionEnd;if(a!=null){const atEnd=a===n&&b===n,atStart=a===0&&b===0;
-      if(e.key==="ArrowLeft"&&!(ltr?atStart:atEnd))return;if(e.key==="ArrowRight"&&!(ltr?atEnd:atStart))return}}catch(_){}
+    /* right/left move straight to the next field (no moving the caret inside the text) */
     const rtl=getComputedStyle(el.closest("table,.grid,.addrow,.card")||document.body).direction!=="ltr";
     dir=(e.key==="ArrowLeft")===rtl?1:-1;
+    {const td=el.closest("td");const tr=el.closest("tr");if(td&&tr){const vis=f=>f.offsetParent!==null;const k=[...td.querySelectorAll(NAV_SEL)].filter(vis).indexOf(el);
+      let c=dir>0?td.nextElementSibling:td.previousElementSibling,target=null;while(c&&!target){const fs=[...c.querySelectorAll(NAV_SEL)].filter(vis);if(fs.length)target=fs[Math.min(Math.max(k,0),fs.length-1)];c=dir>0?c.nextElementSibling:c.previousElementSibling}
+      if(target){e.preventDefault();e.stopPropagation();const tid=target.id;el.blur();setTimeout(()=>{const n=(tid&&document.getElementById(tid))||target;if(n&&n.isConnected){n.focus();try{n.select&&n.type!=="date"&&n.select()}catch(_){}}},0);return}}}
   }
   if(!dir)return;
   const scope=el.closest(".addrow")||el.closest("table")||el.closest(".grid")||el.closest(".card")||document;
