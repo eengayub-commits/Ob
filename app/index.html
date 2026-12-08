@@ -2479,7 +2479,7 @@ const SPEC_BY_GROUP={
   slidingdoor:["قطاع أبواب السحاب: رويال 12 سم سماكة 2 مم","Sliding doors: Royal 12 cm profile, 2 mm"],
   balustrade:["درابزين زجاج 12 مم سيكوريت مع قطاعات ألمنيوم","12 mm tempered glass balustrade with aluminium profiles"]};
 function qSpecGroups(q){const out=[];(q.items||[]).forEach(it=>{if(it.type==="other"||!KINDS[it.type])return;const o=KOPT(it.type);let g=it.type==="slidingdoor"?"slidingdoor":priceGroup(it.type,it.sys||defSys(q));
-    const add=k=>{if(SPEC_BY_GROUP[k]&&!out.includes(k))out.push(k)};add(g);if(o.base==="cw"&&o.cw==="pushout")add("cwpush");if(o.base==="cw"&&(o.cw==="door"||o.cw==="swing"))add("cwdoor")});return out}
+    g=g.replace(/_slide_fix$/,"_slide");/* sliding with or without fixed panel = same profile, one line */const add=k=>{if(SPEC_BY_GROUP[k]&&!out.includes(k))out.push(k)};add(g);if(o.base==="cw"&&(o.cw==="door"||o.cw==="swing"))add("cwdoor")});return out}
 function qMaker(q){const m=ALU_MAKERS.find(x=>x[0]===q.aluMaker);return m||ALU_MAKERS[0]}
 function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);const custom=String(q.specText||"").trim();
   let alu=secs.find(x=>/الألمنيوم|ALUMINIUM/i.test(x.ar+x.en));if(!alu){alu={ar:"الألمنيوم",en:"ALUMINIUM",lines:[]};secs.unshift(alu)}
