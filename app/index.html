@@ -2739,6 +2739,7 @@ function quoteSVGs(q,logo,stamp,sign){
   function thead(){const HH=48;s+=`<rect x="${X1}" y="${y}" width="${W}" height="${HH}" rx="3" fill="${QC.teal}"/>`;let x=X2;
     C.forEach(([l,e,w],ci)=>{if(ci===5||ci===6){s+=T(x-5,y+36,l,{size:7.8,anchor:"end",weight:700,fill:"#fff"})+EN(x-5,y+44,e,{size:6.4,fill:"#d7e7ef"});
         if(ci===5){const gx=x,gw=C[5][2]+C[6][2];s+=T(gx-gw/2,y+12,"المقاس (مم)",{size:8.3,anchor:"middle",weight:700,fill:"#fff"})+EN(gx-gw/2,y+21,"Size (mm)",{size:6.6,fill:"#d7e7ef",anchor:"middle"})+L(gx-gw+4,y+25,gx-4,y+25,{stroke:"#7fa9bc",sw:.6})}}
+      else if(ci===2&&q.multiVilla){const mx=x-w/2;s+=T(mx,y+13,"الفيلا",{size:7.8,anchor:"middle",weight:700,fill:"#fff"})+T(mx,y+23,"الدور",{size:7.8,anchor:"middle",weight:700,fill:"#fff"})+EN(mx,y+33,"Villa",{size:6.4,fill:"#d7e7ef",anchor:"middle"})+EN(mx,y+42,"Floor",{size:6.4,fill:"#d7e7ef",anchor:"middle"})}
       else s+=T(x-5,y+21,l,{size:l.length>10?7.2:8.3,anchor:"end",weight:700,fill:"#fff"})+EN(x-5,y+32,e,{size:6.6,fill:"#d7e7ef"});x-=w});y+=HH}
   thead();
   (q.items||[]).forEach((it,i)=>{
