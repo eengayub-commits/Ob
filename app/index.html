@@ -2454,6 +2454,8 @@ const SPEC_DEFAULT=`# الألمنيوم | ALUMINIUM
 ضمان لمدة 10 سنوات ضد تقشير أو تغيّر لون الألمنيوم من مصنع الألمنيوم | 10-year warranty against peeling or discolouration of aluminium, by the aluminium manufacturer
 ضمان لمدة سنة ضد عيوب التصنيع والتركيب فقط، ولا يشمل سوء الاستخدام | 1-year warranty against manufacturing and installation defects only, excluding misuse`;
 /* aluminium system lines follow the item types in the quotation + extra lines + extruder company */
+const SIL_MAKERS=[["واكر (ألماني الصنع)","Wacker (made in Germany)"],["داو كورنينج (أمريكي)","Dow Corning (USA)"],["سيكا (سويسري)","Sika (Swiss)"]];
+const SIL_TYPES=[["GP","GP (عام)"],["WA","WA"],["N","N (نيوترال)"],["Structural","Structural (إنشائي)"]];
 const CW_DEPTHS=["5.5","7.5","9.5","12.5","14.5","17.5","19.5"];
 const GLASS_SRC=[["الجارديان (سعودي أمريكي)","Guardian (Saudi-American)"],["العبيكان (سعودي)","Obeikan (Saudi)"],["سان جوبان (فرنسي)","Saint-Gobain (French)"],["بيلكنجتون (بريطاني)","Pilkington (British)"]];
 const ALU_MAKERS=[["الوبكو","ALUPCO"],["التيسير","AL-TAISEER"],["بلكسكو","BALEXCO"],["انترناشونال","INTERNATIONAL"]];
@@ -2488,6 +2490,9 @@ function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);co
     if(gsrc){const ln={ar:`مصدر ونوع الزجاج: ${gsrc[0]}`,en:`Glass source: ${gsrc[1]}`};const i=gl.lines.findIndex(l=>/جميع الزجاج من|All glass by|مصدر ونوع الزجاج/i.test(l.ar+l.en));if(i>=0)gl.lines[i]=ln;else gl.lines.unshift(ln)}
     if(gname)gl.lines.splice(gsrc?1:0,0,{ar:`اسم الزجاج: ${gname}`,en:`Glass name: ${toLat(q.glassNameEn||gname)}`});
     gx.forEach(l=>gl.lines.push({ar:l.ar||"",en:l.en||""}))}
+  if(q.silMaker||q.silType){const sm=SIL_MAKERS.find(x=>x[0]===q.silMaker)||SIL_MAKERS[0];const st=q.silType||"GP";
+    let sc=secs.find(x=>/السيليكون|SILICONE/i.test(x.ar+x.en));if(!sc){sc={ar:"السيليكون",en:"SILICONE",lines:[]};secs.splice(Math.min(3,secs.length),0,sc)}
+    sc.lines=[{ar:`سيليكون من شركة ${sm[0]} نوع ${st}، مانع لتسرب الغبار والمياه`,en:`Silicone by ${sm[1]}, type ${st}, dust and water tight`}]}
   return secs}
 function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const custom=String(q.specText||"").trim();
   const extra=(key,title,ph)=>`<div class="qsp-x"><b class="small">${title}</b>${(q[key]||[]).map((l,i)=>`<div class="qsp-row"><input data-q="${key}.${i}.ar" value="${esc(l.ar||"")}" placeholder="${esc(ph[0])}" ${W_?"":"disabled"}><input data-q="${key}.${i}.en" dir="ltr" value="${esc(l.en||"")}" placeholder="${esc(ph[1])}" ${W_?"":"disabled"}>${W_?`<button class="ghost danger small" data-act="q-spx-del" data-k="${key}" data-i="${i}" aria-label="حذف السطر">حذف</button>`:""}</div>`).join("")}
@@ -2498,6 +2503,9 @@ function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const c
     ${custom?`<p class="small muted" style="margin:0">أنت معدّل نص المواصفات يدوياً لهذا العرض، فالبنود ما تنضاف تلقائياً. اضغط «الرجوع للمواصفات العامة» تحت ليرجع التلقائي.</p>`:
       `<ul class="qsp-auto">${groups.length?groups.map(k=>{const d=t=>t.replace("9.5 × 5",(CW_DEPTHS.includes(String(q.cwDepth))?String(q.cwDepth):"9.5")+" × 5");return `<li>${esc(d(SPEC_BY_GROUP[k][0]))}<span class="small muted" dir="ltr"> ${esc(d(SPEC_BY_GROUP[k][1]))}</span></li>`}).join(""):`<li class="muted">أضف بنود للعرض وتطلع مواصفات قطاعاتها هنا تلقائياً.</li>`}</ul>${groups.includes("cw")||groups.includes("cwpush")||groups.includes("cwdoor")?`<label class="fld qsp-mk qsp-cw">قطاع الكارتن وول (ترانزوم SG-50) — المقاس<select data-q="cwDepth" ${W_?"":"disabled"}>${CW_DEPTHS.map(d=>`<option value="${d}" ${String(q.cwDepth||"9.5")===d?"selected":""}>${d} سم</option>`).join("")}</select></label>`:""}<p class="small muted" style="margin:0">سطر لكل نوع في البنود (<span class="num">${groups.length}</span>)، ويتحدّث تلقائياً لما تضيف أو تغيّر نوع بند.</p>`}
     ${extra("specAluExtra","أسطر إضافية لنظام الألمنيوم",["مثال: قطاع الأبواب الرئيسية حلق 12 سم سماكة 2.5 مم","Example: main doors 12 cm frame, 2.5 mm"])}
+    <b>السيليكون</b>
+    <div class="qsp-h"><label class="fld qsp-mk">شركة السيليكون<select data-q="silMaker" ${W_?"":"disabled"}><option value="">— حسب المواصفات العامة —</option>${SIL_MAKERS.map(([a,e])=>`<option value="${a}" ${q.silMaker===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
+      <label class="fld qsp-mk">نوع السيليكون<select data-q="silType" ${W_?"":"disabled"}><option value="">—</option>${SIL_TYPES.map(([a,l])=>`<option value="${a}" ${q.silType===a?"selected":""}>${l}</option>`).join("")}</select></label></div>
     <b>نظام الزجاج</b>
     <div class="qsp-h"><label class="fld qsp-mk">مصدر ونوع الزجاج<select data-q="glassSrc" ${W_?"":"disabled"}><option value="">— حسب المواصفات العامة —</option>${GLASS_SRC.map(([a,e])=>`<option value="${a}" ${q.glassSrc===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
       <label class="fld qsp-mk">اسم الزجاج<input data-q="glassName" value="${esc(q.glassName||"")}" placeholder="مثال: SN-70T أو Low-E ClimaGuard" ${W_?"":"disabled"}></label></div>
