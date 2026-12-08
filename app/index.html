@@ -2453,6 +2453,7 @@ const SPEC_DEFAULT=`# الألمنيوم | ALUMINIUM
 ضمان لمدة 10 سنوات ضد تقشير أو تغيّر لون الألمنيوم من مصنع الألمنيوم | 10-year warranty against peeling or discolouration of aluminium, by the aluminium manufacturer
 ضمان لمدة سنة ضد عيوب التصنيع والتركيب فقط، ولا يشمل سوء الاستخدام | 1-year warranty against manufacturing and installation defects only, excluding misuse`;
 /* aluminium system lines follow the item types in the quotation + extra lines + extruder company */
+const GLASS_SRC=[["الجارديان (سعودي أمريكي)","Guardian (Saudi-American)"],["العبيكان (سعودي)","Obeikan (Saudi)"],["سان جوبان (فرنسي)","Saint-Gobain (French)"],["بيلكنجتون (بريطاني)","Pilkington (British)"]];
 const ALU_MAKERS=[["الوبكو","ALUPCO"],["التيسير","AL-TAISEER"],["بلكسكو","BALEXCO"],["انترناشونال","INTERNATIONAL"]];
 const SPEC_BY_GROUP={
   roy_slide:["قطاع شبابيك السحاب رويال مقاس 12 سم سماكة 2 مم، عبارة عن مجريين","Royal sliding window profile 12 cm, 2 mm thick, double track"],
@@ -2479,7 +2480,11 @@ function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);co
   if(!custom&&(q.items||[]).some(it=>KINDS[it.type])){alu.lines=[makerLine,...qSpecGroups(q).map(k=>({ar:SPEC_BY_GROUP[k][0],en:SPEC_BY_GROUP[k][1]}))]}
   else{const i=alu.lines.findIndex(l=>/سحب|extruded/i.test(l.ar+l.en));if(i>=0)alu.lines[i]=makerLine;else alu.lines.unshift(makerLine)}
   (q.specAluExtra||[]).filter(l=>String(l.ar||l.en||"").trim()).forEach(l=>alu.lines.push({ar:l.ar||"",en:l.en||""}));
-  const gx=(q.specGlassExtra||[]).filter(l=>String(l.ar||l.en||"").trim());if(gx.length){let gl=secs.find(x=>/الزجاج|GLASS/i.test(x.ar+x.en));if(!gl){gl={ar:"الزجاج",en:"GLASS",lines:[]};secs.splice(1,0,gl)}gx.forEach(l=>gl.lines.push({ar:l.ar||"",en:l.en||""}))}
+  const gx=(q.specGlassExtra||[]).filter(l=>String(l.ar||l.en||"").trim());const gsrc=GLASS_SRC.find(x=>x[0]===q.glassSrc)||(q.glassSrc?[q.glassSrc,q.glassSrcEn||q.glassSrc]:null);const gname=String(q.glassName||"").trim();
+  if(gx.length||gsrc||gname){let gl=secs.find(x=>/الزجاج|GLASS/i.test(x.ar+x.en));if(!gl){gl={ar:"الزجاج",en:"GLASS",lines:[]};secs.splice(1,0,gl)}
+    if(gsrc){const ln={ar:`مصدر ونوع الزجاج: ${gsrc[0]}`,en:`Glass source: ${gsrc[1]}`};const i=gl.lines.findIndex(l=>/جميع الزجاج من|All glass by|مصدر ونوع الزجاج/i.test(l.ar+l.en));if(i>=0)gl.lines[i]=ln;else gl.lines.unshift(ln)}
+    if(gname)gl.lines.splice(gsrc?1:0,0,{ar:`اسم الزجاج: ${gname}`,en:`Glass name: ${toLat(q.glassNameEn||gname)}`});
+    gx.forEach(l=>gl.lines.push({ar:l.ar||"",en:l.en||""}))}
   return secs}
 function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const custom=String(q.specText||"").trim();
   const extra=(key,title,ph)=>`<div class="qsp-x"><b class="small">${title}</b>${(q[key]||[]).map((l,i)=>`<div class="qsp-row"><input data-q="${key}.${i}.ar" value="${esc(l.ar||"")}" placeholder="${esc(ph[0])}" ${W_?"":"disabled"}><input data-q="${key}.${i}.en" dir="ltr" value="${esc(l.en||"")}" placeholder="${esc(ph[1])}" ${W_?"":"disabled"}>${W_?`<button class="ghost danger small" data-act="q-spx-del" data-k="${key}" data-i="${i}" aria-label="حذف السطر">حذف</button>`:""}</div>`).join("")}
@@ -2490,6 +2495,8 @@ function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const c
       `<ul class="qsp-auto">${groups.length?groups.map(k=>`<li>${esc(SPEC_BY_GROUP[k][0])}<span class="small muted" dir="ltr"> ${esc(SPEC_BY_GROUP[k][1])}</span></li>`).join(""):`<li class="muted">أضف بنود للعرض وتطلع مواصفات قطاعاتها هنا تلقائياً.</li>`}</ul><p class="small muted" style="margin:0">سطر لكل نوع في البنود (<span class="num">${groups.length}</span>)، ويتحدّث تلقائياً لما تضيف أو تغيّر نوع بند.</p>`}
     ${extra("specAluExtra","أسطر إضافية لنظام الألمنيوم",["مثال: قطاع الأبواب الرئيسية حلق 12 سم سماكة 2.5 مم","Example: main doors 12 cm frame, 2.5 mm"])}
     <b>نظام الزجاج</b>
+    <div class="qsp-h"><label class="fld qsp-mk">مصدر ونوع الزجاج<select data-q="glassSrc" ${W_?"":"disabled"}><option value="">— حسب المواصفات العامة —</option>${GLASS_SRC.map(([a,e])=>`<option value="${a}" ${q.glassSrc===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
+      <label class="fld qsp-mk">اسم الزجاج<input data-q="glassName" value="${esc(q.glassName||"")}" placeholder="مثال: SN-70T أو Low-E ClimaGuard" ${W_?"":"disabled"}></label></div>
     ${extra("specGlassExtra","أسطر إضافية لنظام الزجاج",["مثال: زجاج الحمامات سانديلاست 6 مم","Example: bathrooms 6 mm sandblasted glass"])}</div>`}
 function parseSpecs(txt){const secs=[];let cur=null;String(txt||"").split(/\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
   if(l.startsWith("#")){const [a,e]=l.slice(1).split("|").map(x=>x.trim());cur={ar:a||"",en:e||"",lines:[]};secs.push(cur);return}
