@@ -2499,6 +2499,9 @@ const flr=v=>String(v||"").trim().toUpperCase();
 const SYS_OPTS={saraya:"سرايا 10 سم",royal:"رويال 12 سم"};
 const PR=()=>({...DEFAULT_CFG.prices,...(S.cfg.prices||{})});
 function defSys(q){return /رويال|royal/i.test(String(q?.specs?.system||""))?"royal":"saraya"}
+/* items that share one price: same family (curtain wall types together, sliding by system and fixed panel, ...) */
+function priceGroup(type,sys){const o=KOPT(type);if(!KINDS[type])return type;if(o.base==="sliding")return(sys==="royal"?"roy":"sar")+"_slide"+(o.fix?"_fix":"");if(o.pushout)return"pushout";if(o.base==="cw")return"cw";if(o.base==="awning")return o.fix?"awning_fix":"awning";return o.base||type}
+const PRICE_GROUP_L={roy_slide:"سحاب رويال",roy_slide_fix:"سحاب رويال مع ثابت",sar_slide:"سحاب سرايا",sar_slide_fix:"سحاب سرايا مع ثابت",cw:"الكارتن وول",pushout:"شبابيك البوش اوت",awning:"القلاب",awning_fix:"القلاب مع ثابت",fixed:"الثابت",door:"الأبواب",casement:"المفصلي",balustrade:"الدرابزين"};
 function defPrice(type,sys){const p=PR(),o=KOPT(type);if(type==="other"||!KINDS[type])return 0;
   if(o.base==="sliding"){const r=sys==="royal";return N(o.fix?(r?p.roy_slide_fix:p.sar_slide_fix):(r?p.roy_slide:p.sar_slide))}
   if(o.pushout)return N(p.pushout);if(o.base==="cw")return N(p.cw);if(o.base==="balustrade")return N(p.balustrade??400);if(o.base==="awning")return N(o.fix?p.awning_fix:p.awning);if(o.base==="fixed")return N(p.fixed);if(o.base==="door")return N(p.door);if(o.base==="casement")return N(p.casement);return 0}
@@ -3322,9 +3325,11 @@ const onField=e=>{const el=e.target;
     setPath(S.qd,el.dataset.q,v);
     {const um=/^items\.(\d+)\.(\w+)$/.exec(el.dataset.q);const it0=um&&S.qd.items[+um[1]];if(it0&&it0.unclear){it0.unclear=false;if(typeof it0.desc==="string")it0.desc=it0.desc.replace(/\s*\(رقم غير واضح[^)]*\)/,"").trim();const tr=el.closest("tr");if(tr)tr.classList.remove("unclear")}}
     if(itm&&e.type==="change"){if(mm[2]==="type"){const no=KOPT(itm.type);if(no.unit)itm.pricing="unit";else if(itm.pricing==="unit"&&KOPT(oldType).unit)itm.pricing="m2"}if(!N(itm.price)||N(itm.price)===oldDef)itm.price=defPrice(itm.type,itm.sys||defSys(S.qd));if(!N(itm.addon)||N(itm.addon)===oldAdd)itm.addon=defAddon(itm.type)}
-    {const pm=/^items\.(\d+)\.price$/.exec(el.dataset.q);if(pm&&e.type==="change"){const its=S.qd.items||[],src=its[+pm[1]],old=N(el.defaultValue),nv=N(v);
-      if(src&&old!==nv&&src.type!=="other"){const sy=src.sys||defSys(S.qd);const hit=its.filter(x=>x!==src&&x.type===src.type&&(x.sys||defSys(S.qd))===sy&&(x.pricing||"m2")===(src.pricing||"m2")&&N(x.price)===old);
-        if(hit.length){hit.forEach(x=>x.price=nv);const lbl=(KINDS[src.type]||[src.type])[0];toast(`عُدّل سعر «${lbl}» إلى ${money(nv)} في ${hit.length} بند آخر`,{kind:"ok",action:{label:"تراجع",fn:()=>{hit.forEach(x=>x.price=old);render();qScheduleSave()}}})}}}}
+    {const pm=/^items\.(\d+)\.(price|addon)$/.exec(el.dataset.q);if(pm&&e.type==="change"){const its=S.qd.items||[],src=its[+pm[1]],fld=pm[2],old=N(el.defaultValue),nv=N(v);
+      if(src&&old!==nv&&src.type!=="other"){const g=priceGroup(src.type,src.sys||defSys(S.qd));
+        const hit=its.filter(x=>x!==src&&x.type!=="other"&&priceGroup(x.type,x.sys||defSys(S.qd))===g&&(fld==="addon"?x.type==="cw_pushout":(x.pricing||"m2")===(src.pricing||"m2"))&&N(x[fld])!==nv);
+        if(hit.length){const prev=hit.map(x=>[x,x[fld]]);hit.forEach(x=>x[fld]=nv);const lbl=PRICE_GROUP_L[g]||(KINDS[src.type]||[src.type])[0];
+          toast(`${fld==="addon"?"إضافة البوش اوت":"سعر «"+lbl+"»"} صار ${money(nv)} في ${hit.length} بند آخر`,{kind:"ok",action:{label:"تراجع",fn:()=>{prev.forEach(([x,o])=>x[fld]=o);render();qScheduleSave()}}})}}}}
     if(e.type==="change"){if(/^items\.\d+\.type$/.test(el.dataset.q)&&v==="other"){const it=getPath(S.qd,el.dataset.q.replace(/\.type$/,""));if(it.pricing==="m2")it.pricing="lump"}render();qScheduleSave()}return}
   if(el.id==="qq"){S.qq=el.value;render();return}
   if(el.id==="qstatusFilter"&&e.type==="change"){S.qstatus=el.value;render();return}
