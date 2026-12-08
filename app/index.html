@@ -2489,6 +2489,8 @@ function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);co
   (q.specAluExtra||[]).filter(l=>String(l.ar||l.en||"").trim()).forEach(l=>alu.lines.push({ar:l.ar||"",en:l.en||""}));
   const gx=(q.specGlassExtra||[]).filter(l=>String(l.ar||l.en||"").trim());const gsrc=GLASS_SRC.find(x=>x[0]===q.glassSrc)||(q.glassSrc?[q.glassSrc,q.glassSrcEn||q.glassSrc]:null);const gname=String(q.glassName||"").trim();
   if(gx.length||gsrc||gname){let gl=secs.find(x=>/الزجاج|GLASS/i.test(x.ar+x.en));if(!gl){gl={ar:"الزجاج",en:"GLASS",lines:[]};secs.splice(1,0,gl)}
+    /* the quote's own glass details replace the generic "24 mm, colour as per client's choice" line */
+    if(gname||gx.length)gl.lines=gl.lines.filter(l=>!/اللون حسب اختيار العميل|colour as per client/i.test(l.ar+l.en));
     if(gsrc){const ln={ar:`مصدر ونوع الزجاج: ${gsrc[0]}`,en:`Glass source: ${gsrc[1]}`};const i=gl.lines.findIndex(l=>/جميع الزجاج من|All glass by|مصدر ونوع الزجاج/i.test(l.ar+l.en));if(i>=0)gl.lines[i]=ln;else gl.lines.unshift(ln)}
     if(gname)gl.lines.splice(gsrc?1:0,0,{ar:`اسم الزجاج: ${gname}`,en:`Glass name: ${toLat(q.glassNameEn||gname)}`});
     gx.forEach(l=>gl.lines.push({ar:l.ar||"",en:l.en||""}))}
