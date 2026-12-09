@@ -3165,6 +3165,7 @@ async function qSheetRead(){
     if(!pages.length)throw{code:"image_rejected"};
     const items=[],flags=[];let client={};let stated=0;
     const last=(q.items||[]).filter(i=>N(i.price)>0).slice(-1)[0];
+    {const n0=(q.items||[]).filter(i=>i.type!=="other"&&(N(i.w)||String(i.desc||"").trim())).length;if(n0>1&&!confirm(`العرض فيه ${n0} بند مسعّر.\nالقراءة الجديدة تضيف البنود الناقصة بس (اللي مقاسها مو موجود)، وبنفس الأسعار المستخدمة في العرض.\nتكمل؟`)){S.ex["qs:"+S.qid]={busy:false};render();return}}
     for(let i=0;i<pages.length;i++){st.msg=`جارٍ قراءة الصفحة ${i+1} من ${pages.length}… (قد تأخذ دقيقة)`;render();
       const out=await readPage(qSheetPrompt,i+1,pages.length,pages[i],st.ctl.signal,"items",sg=>{st.msg=sg==="verify"?`مراجعة أرقام الصفحة ${i+1} من ${pages.length} والتأكد منها…`:`قراءة الصفحة ${i+1} من ${pages.length} بدقة عالية…`;render()});
       (out&&out.items||[]).forEach(x=>{const type=Q_TYPES[x.type]?x.type:"sliding2";
@@ -3179,7 +3180,12 @@ async function qSheetRead(){
     items.forEach(x=>{if(!(x.w>0&&x.h>0)&&x.type!=="other")flags.push(`«${x.ref}» بدون مقاس واضح، أدخله يدوياً.`)});
     // replace the single untouched starter line, otherwise append
     const starter=(q.items||[]).length===1&&!N(q.items[0].price)&&!q.items[0].desc;
-    q.items=starter?items:[...(q.items||[]),...items];
+    let dup=0;if(!starter&&(q.items||[]).length){const old=q.items;
+      const same=(a,b)=>Math.abs(N(a.w)-N(b.w))<=5&&Math.abs(N(a.h)-N(b.h))<=5&&(vKey(a)||"")===(vKey(b)||"");
+      const fresh=items.filter(x=>!old.some(o=>same(o,x)));dup=items.length-fresh.length;items.length=0;fresh.forEach(x=>items.push(x));
+      /* new lines take the prices already used in this quote for the same type, not the default price list */
+      items.forEach(x=>{if(x.type!=="other"&&old.some(o=>priceGroup(o.type,o.sys||defSys(q))===priceGroup(x.type,x.sys||defSys(q))))x.price=qFamPrice(q,x.type,x.sys,-1)})}
+    q.items=starter?items:[...(q.items||[]),...items];if(dup)flags.unshift(`${dup} بند موجود أصلاً في العرض بنفس المقاس، ما انضاف مرة ثانية.`);
     q.client=q.client||{};for(const k in client)if(!q.client[k])q.client[k]=client[k];
     q.sheetFlags=flags;q.sheetReadAt=new Date().toISOString();
     S.ex["qs:"+S.qid]={busy:false};await qSaveNow();
