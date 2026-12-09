@@ -375,6 +375,8 @@ html[data-device="desktop"] .tree-branch{padding-top:22px}
 .qsp-auto{margin:0;padding-inline-start:18px;display:grid;gap:3px;font-size:.88rem}
 .qsp-x{display:grid;gap:6px}.qsp-row{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}@media (max-width:600px){.qsp-row{grid-template-columns:1fr}}
 .qarea{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.qrv summary{cursor:pointer}.qrv-list{display:grid;gap:6px;margin:10px 0}.qrv-it{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--warn-soft)}.qrv-it span{flex:1;font-size:.88rem}
+.qnote{margin-top:4px;display:grid;gap:4px}.qexempt{display:flex;gap:4px;align-items:center;margin-top:4px;cursor:pointer;color:var(--warn)}
 </style>
 
 <div id="app"></div>
@@ -2487,6 +2489,9 @@ function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);co
   const cwD=CW_DEPTHS.includes(String(q.cwDepth))?String(q.cwDepth):"9.5";const dep=t=>t.replace("9.5 × 5",cwD+" × 5");
   if(!custom&&(q.items||[]).some(it=>KINDS[it.type])){alu.lines=[makerLine,...qSpecGroups(q).map(k=>({ar:dep(SPEC_BY_GROUP[k][0]),en:dep(SPEC_BY_GROUP[k][1])}))]}
   else{alu.lines=alu.lines.map(l=>/SG-50/.test(l.ar+l.en)?{ar:dep(l.ar),en:dep(l.en)}:l);const i=alu.lines.findIndex(l=>/سحب|extruded/i.test(l.ar+l.en));if(i>=0)alu.lines[i]=makerLine;else alu.lines.unshift(makerLine)}
+  {const ex=(q.items||[]).filter(it=>KOPT(it.type).base==="cw"&&CW_DEPTHS.includes(String(it.cwDepth))&&String(it.cwDepth)!==cwD);if(ex.length){const by={};ex.forEach(it=>{(by[it.cwDepth]=by[it.cwDepth]||[]).push(it.ref||"؟")});
+    const xa="، ما عدا "+Object.entries(by).map(([d,r])=>`${r.length>1?"البنود":"البند"} ${r.join("، ")} مقاس ${d} × 5 سم`).join("، و"),xe=", except "+Object.entries(by).map(([d,r])=>`${r.length>1?"items":"item"} ${r.join(", ")}: ${d} × 5 cm`).join("; ");
+    alu.lines=alu.lines.map(l=>/SG-50/.test(l.ar+l.en)&&!/ما عدا/.test(l.ar)?{ar:l.ar+xa,en:(l.en||"")+xe}:l)}}
   (q.specAluExtra||[]).filter(l=>String(l.ar||l.en||"").trim()).forEach(l=>alu.lines.push({ar:l.ar||"",en:l.en||""}));
   const gx=(q.specGlassExtra||[]).filter(l=>String(l.ar||l.en||"").trim());const gsrc=GLASS_SRC.find(x=>x[0]===q.glassSrc)||(q.glassSrc?[q.glassSrc,q.glassSrcEn||q.glassSrc]:null);const gname=String(q.glassName||"").trim();
   if(gx.length||gsrc||gname){let gl=secs.find(x=>/الزجاج|GLASS/i.test(x.ar+x.en));if(!gl){gl={ar:"الزجاج",en:"GLASS",lines:[]};secs.splice(1,0,gl)}
@@ -2588,9 +2593,75 @@ function qKids(q,it){const pr=qRefKey(it.ref);if(!pr||/[A-Z]$/.test(pr))return[]
 function qDed(q,it){if(it.type==="other"||it.noDed)return 0;if(Array.isArray(it.dedRefs)){const ks=it.dedRefs.map(r=>qRefKey(r));return sum((q.items||[]).filter(x=>x!==it&&ks.includes(qRefKey(x.ref))),x=>N(x.w)*N(x.h)*(N(x.qty)||1))/1e6/(N(it.qty)||1)}const k=qKids(q,it);if(!k.length)return 0;return sum(k,x=>N(x.w)*N(x.h)*(N(x.qty)||1))/1e6/(N(it.qty)||1)}
 function qLine(q,it){const ded=qDed(q,it);const area=Math.max(0,N(it.w)*N(it.h)/1e6-ded);const a1=it.type==='other'?area:Math.max(area,qMinArea(q));const qty=N(it.qty)||1;
   const totalArea=it.type==="other"&&!(N(it.w)&&N(it.h))?0:a1*qty;
-  const total=(it.pricing==="lump"?N(it.price):it.pricing==="unit"?qty*N(it.price):totalArea*N(it.price))+(it.pricing==="lump"?0:qty*N(it.addon)*(it.type==="cw_pushout"?Math.max(1,Math.round(N(it.pushN)||1)):1));return{area:a1,totalArea,qty,total:r2(total),ded}}
+  const total=(it.pricing==="lump"?N(it.price):it.pricing==="unit"?qty*N(it.price):totalArea*N(it.price))+(it.pricing==="lump"?0:qty*N(it.addon)*(it.type==="cw_pushout"?qPushN(it):1));return{area:a1,totalArea,qty,total:r2(total),ded}}
 /* several villas in one quotation: villa number on every line + subtotal per villa */
 const vKey=it=>toLat(String(it.villa||"")).trim();
+/* per-item options: curtain-wall profile size, push-out count, "exempt" sliding with fixed panel */
+const CW_ITEM_DEPTHS=["","5.5","7.5","9.5","12.5","14.5","17.5","19.5"];
+const qCwD=(q,it)=>CW_DEPTHS.includes(String(it.cwDepth))?String(it.cwDepth):(CW_DEPTHS.includes(String(q.cwDepth))?String(q.cwDepth):"9.5");
+const qPushN=it=>Math.max(1,Math.round(N(it.pushN)||1));
+function qCwOpts(q,it,i){const W_=S.canWrite&&q.status!=="معتمد";return `<label class="small muted" style="display:grid;gap:2px">مقاس القطاع<select data-q="items.${i}.cwDepth" ${W_?"":"disabled"} style="min-width:84px">${CW_ITEM_DEPTHS.map(d=>`<option value="${d}" ${String(it.cwDepth||"")===d?"selected":""}>${d?d+" سم":"الافتراضي ("+(CW_DEPTHS.includes(String(q.cwDepth))?q.cwDepth:"9.5")+")"}</option>`).join("")}</select></label>`+
+  (it.type==="cw_pushout"?`<label class="small muted" style="display:grid;gap:2px;margin-top:4px">عدد البوش اوت${qCell(`items.${i}.pushN`,"number","60px",'min="1" step="1" placeholder="1"')}</label>`:"")}
+function qExemptOpt(it,i){const o=KOPT(it.type);if(!(o.base==="sliding"&&o.fix&&N(it.h)>0&&N(it.h)<2100))return"";return `<label class="small qexempt" data-act="q-exempt" data-i="${i}" title="سحاب مع ثابت وارتفاعه أقل من 2100"><input type="checkbox" ${it.exempt?"checked":""} tabindex="-1"> مستثنى</label>`}
+/* ---------- quotation review before output: rule checks + Claude analysis + reply box ---------- */
+function qPushFromText(t){t=toLat(String(t||""));let m=/(\d+)\s*(?:فتحات\s*|فتحة\s*)?(?:بوش|دفش|push)/i.exec(t)||/(?:بوش|دفش|push)[\s-]*(?:أوت|اوت|out)?\s*(?:عدد|x|×|qty)?\s*(\d+)/i.exec(t);return m?N(m[1]):0}
+function qChecks(q){const out=[];const its=q.items||[];const ok=q.reviewOk||{};const add=(id,i,text)=>{if(!ok[id])out.push({id,i,ref:i!=null&&its[i]?(its[i].ref||String(i+1)):"",text})};
+  its.forEach((it,i)=>{const o=KOPT(it.type);const all=[it.desc,it.descEn,it.note].join(" ");
+    if(it.type==="cw_pushout"){const n=qPushFromText(all);if(n&&n!==qPushN(it))add("push:"+it.id,i,`الوصف يقول ${n} بوش اوت، والمحسوب في السعر ${qPushN(it)}.`)}
+    if(o.base==="cw"){const m=/(\d+(?:\.\d+)?)\s*(?:CM|سم)/i.exec(toLat(String(it.desc||"")+" "+String(it.descEn||"")));if(m&&/CRTN|كارتن|كرتن|curtain|SG/i.test(all)&&CW_DEPTHS.includes(m[1])&&m[1]!==qCwD(q,it))add("cwd:"+it.id,i,`الوصف فيه مقاس قطاع ${m[1]} سم، والمواصفات تقول ${qCwD(q,it)} سم. اختر «مقاس القطاع» للبند.`)}
+    if(o.base==="sliding"){const arF=/ثابت/.test(it.desc||""),enF=/fixed/i.test(it.descEn||"");if(String(it.descEn||"").trim()&&arF!==enF)add("aren:"+it.id,i,`الوصف العربي ${arF?"فيه":"ما فيه"} «ثابت» والإنجليزي ${enF?"فيه":"ما فيه"} «fixed».`);
+      if(o.fix&&!arF)add("fixdesc:"+it.id,i,"النوع «سحاب مع ثابت» والوصف العربي ما يذكر الثابت.");if(!o.fix&&/مع ثابت/.test(it.desc||""))add("fixdesc2:"+it.id,i,"الوصف «مع ثابت» والنوع سحاب بدون ثابت.");
+      if(o.fix&&N(it.h)>0&&N(it.h)<2100&&!it.exempt)add("f2100:"+it.id,i,`سحاب مع ثابت وارتفاعه ${it.h} أقل من 2100. علّم «مستثنى» إذا مقصود.`)}
+    if(it.type!=="other"&&!String(it.desc||"").trim())add("nodesc:"+it.id,i,"البند بدون وصف.")});
+  {const g={};its.forEach((it,i)=>{if(it.type==="other")return;const k=priceGroup(it.type,it.sys||defSys(q))+"|"+(it.pricing||"m2")+(it.exempt?"|x":"");(g[k]=g[k]||[]).push(i)});
+   Object.values(g).forEach(ix=>{if(ix.length<2)return;const cnt={};ix.forEach(i=>{const p=N(its[i].price);cnt[p]=(cnt[p]||0)+1});const mode=+Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0][0];
+     ix.forEach(i=>{if(N(its[i].price)!==mode)add("price:"+its[i].id,i,`سعر المتر ${money(its[i].price)} مختلف عن باقي بنود نفس النوع (${money(mode)}).`)})})}
+  const sp=q.specs||{};const dash=v=>!String(v||"").trim()||/^[-–—\s]+$/.test(String(v));[["paintColor","لون الدهان"],["glassColor","لون الزجاج"],["accColor","لون الإكسسوارات"]].forEach(([k,l])=>{if(dash(sp[k]))add("color:"+k,null,`${l} فاضي، بينكتب «حسب اختيار العميل».`)});
+  if(/TEMPRED/i.test(JSON.stringify(q)))add("spell:tempred",null,"إملاء: TEMPRED والصحيح TEMPERED.");
+  (q.aiReview&&q.aiReview.issues||[]).forEach((x,k)=>{const i=its.findIndex(it=>String(it.ref)===String(x.ref));add("ai:"+k+":"+String(x.text).slice(0,20),i>=0?i:null,x.text)});
+  return out}
+function qReviewCard(q){const W_=S.canWrite&&q.status!=="معتمد";const iss=qChecks(q);const st=S.ex["qrv:"+S.qid]||{};const msgs=q.reviewChat||[];
+  return `<details class="card qrv" ${S.qrvOpen!=null?(S.qrvOpen?"open":""):iss.length?"open":""} data-qrv="1"><summary><b>مراجعة العرض قبل الإخراج</b> ${iss.length?`<span class="chip low">${iss.length} ملاحظة</span>`:`<span class="chip ok">ما فيه ملاحظات</span>`}${q.aiReview?` <span class="small muted">· حلّله Claude ${esc(String(q.aiReview.at||"").slice(0,16).replace("T"," "))}</span>`:""}</summary>
+    <div class="qrv-list">${iss.map(x=>`<div class="qrv-it">${x.ref?`<b class="tcode">${esc(x.ref)}</b>`:`<b class="tcode">عام</b>`}<span>${esc(x.text)}</span>${W_?`<button class="ghost small" data-act="q-rv-ok" data-id="${esc(x.id)}">✓ تمت المراجعة</button>`:""}</div>`).join("")||`<p class="small muted" style="margin:0">العرض جاهز حسب الفحوصات.</p>`}</div>
+    ${W_?`<div class="toolbar" style="justify-content:flex-start">${st.busy?`<span class="spin" aria-hidden="true"></span><span class="small">${esc(st.msg||"Claude يحلل العرض…")}</span>`:S.sample?`<button class="primary small" data-act="q-rv-ai">${q.aiReview?"إعادة التحليل بـ Claude":"تحليل العرض بـ Claude"}</button>`:`<span class="small muted">التحليل والنقاش مع Claude يعملان داخل Claude.</span>`}${st.err?`<span class="small neg">${esc(st.err)}</span>`:""}</div>`:""}
+    ${msgs.length?`<div class="exc-list">${msgs.map((m,i)=>`<div class="exc-msg ${m.role}"><span class="exc-who">${m.role==="user"?"أنت":"Claude"}</span><div>${esc(m.text).replace(/\n/g,"<br>")}</div>${m.role==="ai"&&m.undo&&W_&&!m.undone?`<button class="ghost small" data-act="q-rv-undo" data-i="${i}" style="margin-top:6px">↺ تراجع عن هذا التعديل</button>`:m.undone?`<div class="small muted">تم التراجع</div>`:""}</div>`).join("")}</div>`:""}
+    ${W_&&S.sample?`<div class="exc-in"><textarea id="qrv-in" rows="2" placeholder="رد على الملاحظات أو اطلب تعديل، مثال: البند V1-1 فيه 4 بوش اوت · V1-16 سعره 550 · V2-11 الدور F" ${st.busy?"disabled":""}>${esc(S.qrvDraft||"")}</textarea><button class="primary" data-act="q-rv-send" ${st.busy?"disabled":""}>إرسال</button></div>`:""}
+  </details>`}
+const qCompact=q=>(q.items||[]).map((it,i)=>({n:i+1,ref:it.ref,villa:it.villa||"",floor:it.floor||"",type:it.type,sys:it.sys||"",w:it.w,h:it.h,qty:it.qty,price:it.price,pricing:it.pricing,pushN:it.type==="cw_pushout"?qPushN(it):undefined,cwDepth:KOPT(it.type).base==="cw"?qCwD(q,it):undefined,exempt:it.exempt||undefined,desc:it.desc||"",descEn:it.descEn||"",note:it.note||""}));
+const QRV_RULES=`Factory rules: push-out vents are priced 350 SAR each × the number of vents (field pushN); items of the same type should share the same price per m²; Arabic and English descriptions must match; an item description must not contradict the technical specifications (curtain wall SG-50 size = cwDepth); colour fields must not be "-"; spelling TEMPERED; sliding windows with a fixed panel normally need height ≥ 2100 unless marked exempt; every remark from the site sheet should be in the item's note; area = width × height, minimum 1 m².`;
+async function qReviewAI(){const q=S.qd;if(!q||!S.sample)return;const key="qrv:"+S.qid;S.ex[key]={busy:true,msg:"Claude يحلل العرض بند بند…"};render();
+  try{const out=await S.sample.json(`You are the senior estimator of Al Qimma Tower Factory (aluminium & glass, Riyadh). Review this price quotation BEFORE it is sent to the client and list everything that is unclear, doubtful, inconsistent or strange. Be precise and practical; do not list things that are fine.
+${QRV_RULES}
+Quotation: ${JSON.stringify({no:q.no,client:q.client,multiVilla:!!q.multiVilla,cwDepth:q.cwDepth,specs:q.specs,glassName:q.glassName,items:qCompact(q)})}
+Notes from reading the site sheets: ${JSON.stringify(q.sheetFlags||[])}
+Reply with ONLY JSON: {"issues":[{"ref":"<item ref or empty for general>","text":"short clear Arabic note: what looks wrong and what you suggest"}]}`,{modelTier:"complex"});
+    q.aiReview={at:new Date().toISOString(),issues:((out&&out.issues)||[]).filter(x=>x&&x.text).slice(0,40).map(x=>({ref:String(x.ref||""),text:String(x.text)}))};S.ex[key]={busy:false};qScheduleSave();
+    toast(q.aiReview.issues.length?`Claude لقى ${q.aiReview.issues.length} ملاحظة. رد عليها من خانة النقاش`:"Claude راجع العرض وما لقى ملاحظات",{kind:q.aiReview.issues.length?"warn":"ok"})}
+  catch(e){S.ex[key]={busy:false,err:String(sampleErr(e)).replace("الكشف","العرض")}}
+  render()}
+async function qReviewChat(text){const q=S.qd;text=String(text||"").trim();if(!q||!text||!S.sample)return;const key="qrv:"+S.qid;S.qrvDraft="";
+  const chat=[...(q.reviewChat||[]),{role:"user",text,at:new Date().toISOString()}];q.reviewChat=chat;S.ex[key]={busy:true,msg:"Claude يطبّق ردك…"};render();
+  try{const open=qChecks(q).map(x=>({id:x.id,ref:x.ref,text:x.text}));const hist=chat.slice(-8,-1).map(m=>`${m.role==="user"?"USER":"ASSISTANT"}: ${m.text}`).join("\n");
+    const out=await S.sample.json(`You help the engineer of Al Qimma Tower Factory finalise a price quotation. ${QRV_RULES}
+Items: ${JSON.stringify(qCompact(q))}
+Quote fields: ${JSON.stringify({cwDepth:q.cwDepth,glassName:q.glassName,specs:q.specs})}
+Open review notes: ${JSON.stringify(open)}
+${hist?`Earlier conversation:\n${hist}\n`:""}THE ENGINEER SAYS (Arabic): """${text}"""
+Apply exactly what he says using ONLY these actions:
+{"type":"item","ref":"<ref>","set":{"price":550,"pushN":4,"cwDepth":"14.5","floor":"F","villa":"2","desc":"...","descEn":"...","note":"...","noteEn":"...","exempt":true,"w":1000,"h":1000,"qty":1,"type":"<type key>"}}  (only the fields to change)
+{"type":"quote","set":{"cwDepth":"12.5","glassName":"...","specs.paintColor":"حسب اختيار العميل","specs.accColor":"...","specs.glassColor":"..."}}
+{"type":"resolve","ids":["<open note id>"]}  mark notes the engineer answered as resolved (also when he confirms something is correct as is).
+If something is unclear ask in reply_ar and return no actions.
+Reply with ONLY JSON: {"reply_ar":"short Arabic reply listing exactly what you changed (ref: old → new)","actions":[]}`,{modelTier:"complex"});
+    const before={items:clone(q.items),specs:clone(q.specs||{}),cwDepth:q.cwDepth,glassName:q.glassName,reviewOk:clone(q.reviewOk||{})};let n=0;
+    const F=["price","pushN","cwDepth","floor","villa","desc","descEn","note","noteEn","exempt","w","h","qty","type"];
+    ((out&&out.actions)||[]).forEach(a=>{try{
+      if(a.type==="item"&&a.set){const it=(q.items||[]).find(x=>String(x.ref)===String(a.ref));if(!it)return;Object.entries(a.set).forEach(([k,v])=>{if(!F.includes(k))return;if(k==="type"&&!KINDS[v])return;it[k]=["price","w","h","qty"].includes(k)?N(v):k==="exempt"?!!v:String(v);n++})}
+      else if(a.type==="quote"&&a.set){Object.entries(a.set).forEach(([k,v])=>{if(k==="cwDepth"&&CW_DEPTHS.includes(String(v))){q.cwDepth=String(v);n++}else if(k==="glassName"){q.glassName=String(v);n++}else if(/^specs\.\w+$/.test(k)){q.specs=q.specs||{};q.specs[k.slice(6)]=String(v);n++}})}
+      else if(a.type==="resolve"){q.reviewOk=q.reviewOk||{};(a.ids||[]).forEach(id=>{q.reviewOk[id]=true;n++})}}catch(e){}});
+    const msg={role:"ai",text:toLat(String(out&&out.reply_ar||"تمت المراجعة.")),at:new Date().toISOString()};if(n)msg.undo=before;q.reviewChat=[...chat,msg];S.ex[key]={busy:false};qScheduleSave();if(n)toast(`طبّق Claude ${n} تعديل على العرض`,{kind:"ok"})}
+  catch(e){S.ex[key]={busy:false,err:String(sampleErr(e)).replace("الكشف","العرض")};S.qrvDraft=text}
+  render();setTimeout(()=>{const l=document.querySelector(".qrv .exc-list");if(l)l.scrollTop=l.scrollHeight},30)}
 function qVillaSums(q){const m=new Map();(q.items||[]).forEach(it=>{const k=vKey(it)||"؟";m.set(k,(m.get(k)||0)+qLine(q,it).total)});
   return [...m.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),"en",{numeric:true})).map(([k,t])=>({k,l:k==="؟"?"بدون رقم فيلا":`فيلا ${k}`,en:k==="؟"?"No villa no.":`Villa ${k}`,t:r2(t)}))}
 function qTotals(q){const sub=r2(sum(q.items||[],it=>qLine(q,it).total));const disc=r2(Math.min(N(q.discount),sub));const net=r2(sub-disc);const vat=r2(net*VAT_RATE);return{sub,disc,net,vat,total:r2(net+vat),area:sum(q.items||[],it=>qLine(q,it).totalArea),qty:sum((q.items||[]).filter(i=>i.type!=="other"),it=>N(it.qty)||1)}}
@@ -2652,7 +2723,7 @@ function enWords(n){n=Math.floor(n);if(!n)return"Zero";const p=[];[[1e9,"Billion
 function amountEn(v){const i=Math.floor(r2(v)),h=Math.round((r2(v)-i)*100);return `${enWords(i)} Saudi Riyal${i===1?"":"s"}${h?` and ${enWords(h)} Halala${h===1?"":"s"}`:""} Only`}
 function qMissingEn(q){const m={};const c=q.client||{};
   [["client.name","nameEn"],["client.project","projectEn"],["client.location","locationEn"],["client.attn","attnEn"]].forEach(([k,e])=>{const v=c[k.split(".")[1]];if(hasAr(v)&&!c[e])m[k]=v});
-  (q.items||[]).forEach(it=>{if(hasAr(it.desc)&&!it.descEn)m["item."+it.id]=it.desc});
+  (q.items||[]).forEach(it=>{if(hasAr(it.desc)&&!it.descEn)m["item."+it.id]=it.desc;if(hasAr(it.note)&&!it.noteEn)m["inote."+it.id]=it.note});
   Object.entries(q.specs||{}).forEach(([k,v])=>{if(hasAr(v)&&!(q.specsEn||{})[k]&&!enVal(v))m["spec."+k]=v});
   (q.payTerms||[]).forEach((p,i)=>{if(hasAr(p.label)&&!qPayEn(p))m["pay."+i]=p.label});
   if(!qTermsEn(q)&&String(q.terms||"").trim())m.terms=q.terms;
@@ -2671,7 +2742,7 @@ Reply with ONLY a JSON object with exactly the same keys and the English text as
 ${JSON.stringify(m)}`,{modelTier:"default"});
     const g=k=>out&&typeof out[k]==="string"&&out[k].trim()?out[k].trim():null;let n=0;
     q.client=q.client||{};[["client.name","nameEn"],["client.project","projectEn"],["client.location","locationEn"],["client.attn","attnEn"]].forEach(([k,e])=>{if(g(k)){q.client[e]=g(k);n++}});
-    (q.items||[]).forEach(it=>{if(g("item."+it.id)){it.descEn=g("item."+it.id);n++}});
+    (q.items||[]).forEach(it=>{if(g("item."+it.id)){it.descEn=g("item."+it.id);n++}if(g("inote."+it.id)){it.noteEn=g("inote."+it.id);n++}});
     q.specsEn=q.specsEn||{};Object.keys(q.specs||{}).forEach(k=>{if(g("spec."+k)){q.specsEn[k]=g("spec."+k);n++}});
     (q.payTerms||[]).forEach((p,i)=>{if(g("pay."+i)){p.labelEn=g("pay."+i);n++}});
     q.specLineEn=q.specLineEn||{};Object.keys(m).filter(k=>k.startsWith("sl.")).forEach(k=>{if(g(k)){q.specLineEn[m[k]]=g(k);n++}});
@@ -2743,11 +2814,14 @@ function quoteSVGs(q,logo,stamp,sign){
       else s+=T(x-5,y+21,l,{size:l.length>10?7.2:8.3,anchor:"end",weight:700,fill:"#fff"})+EN(x-5,y+32,e,{size:6.6,fill:"#d7e7ef"});x-=w});y+=HH}
   thead();
   (q.items||[]).forEach((it,i)=>{
-    const L1=qLine(q,it);const isWin=it.type!=="other"&&KINDS[it.type];const dl=wrapText(it.desc||"",44).slice(0,2);const de=wrapText(enOf(it.desc,it.descEn),54).slice(0,2);const typeEn=it.type==="other"?"General item / other works":(KINDS[it.type]?KINDS[it.type][1]:"");const rh=Math.max(isWin?50:30,8+(2+dl.length+de.length)*11);
+    const L1=qLine(q,it);const isWin=it.type!=="other"&&KINDS[it.type];const dl=wrapText(it.desc||"",44).slice(0,2);const de=wrapText(enOf(it.desc,it.descEn),54).slice(0,2);const typeEn=it.type==="other"?"General item / other works":(KINDS[it.type]?KINDS[it.type][1]:"");
+    const cwx=KOPT(it.type).base==="cw"&&CW_DEPTHS.includes(String(it.cwDepth))&&String(it.cwDepth)!==(CW_DEPTHS.includes(String(q.cwDepth))?String(q.cwDepth):"9.5")?[`قطاع الكارتن SG-50 مقاس ${it.cwDepth} × 5 سم`,`Curtain wall profile SG-50, ${it.cwDepth} × 5 cm`]:null;
+    const nl=String(it.note||"").trim()?wrapText("ملاحظة: "+it.note,44).slice(0,2):[];const ne=String(it.note||"").trim()?wrapText("Note: "+(enOf(it.note,it.noteEn)||""),54).slice(0,2):[];
+    const rh=Math.max(isWin?50:30,8+(2+dl.length+de.length+nl.length+ne.length+(cwx?2:0))*11);
     if(ensure(rh+4)){thead()}
     if(i%2)s+=`<rect x="${X1}" y="${y}" width="${W}" height="${rh}" fill="#f7f9fb"/>`;
     let x=X2;const cy=y+16;
-    s+=T(x-5,cy,String(i+1),{size:8.5,anchor:"end",fill:QC.muted});x-=C[0][2];
+    s+=T(x-5,cy,String(i+1),{size:8.5,anchor:"end",fill:QC.muted});{const rf=String(it.ref||"").trim();if(rf&&rf!==String(i+1))s+=EN(x-C[0][2]/2,cy+11,rf,{size:rf.length>4?4.9:5.8,anchor:"middle",fill:QC.teal,weight:700})}x-=C[0][2];
     if(isWin&&N(it.w)&&N(it.h))s+=`<g>${elevation({...it,kind:it.type,hinge:it.hinge||"R"},x-C[1][2]+4,y+5,C[1][2]-8,rh-10,{mini:true})}</g>`;x-=C[1][2];
     if(q.multiVilla){s+=T(x-C[2][2]/2,cy,"V"+(vKey(it)||"—"),{size:9,anchor:"middle",weight:700,fill:QC.teal})+T(x-C[2][2]/2,cy+11,flr(it.floor)||"—",{size:8,anchor:"middle",weight:600})}
     else s+=T(x-C[2][2]/2,cy,flr(it.floor)||"—",{size:9,anchor:"middle",weight:700})+(FLOOR_EN[flr(it.floor)]?EN(x-C[2][2]/2,cy+10,FLOOR_EN[flr(it.floor)],{size:5.4,anchor:"middle"}):"");x-=C[2][2];
@@ -2756,7 +2830,9 @@ function quoteSVGs(q,logo,stamp,sign){
     s+=T(x-5,cy,qTypeName(it.type).replace("مع فتحة بوش اوت",pn>1?`مع ${pn} فتحات بوش اوت`:"مع فتحة بوش اوت"),{size:9,anchor:"end",weight:700});let ly=cy+10.5;
     if(typeEn){s+=EN(x-5,ly,pn>1?typeEn.replace("push-out vent",`${pn} push-out vents`):typeEn,{size:7.6});ly+=11}
     dl.forEach(l=>{s+=T(x-5,ly,l,{size:8,anchor:"end",fill:"#333"});ly+=11});
-    de.forEach(l=>{s+=EN(x-5,ly,l,{size:7.6});ly+=11});x-=C[3][2];
+    de.forEach(l=>{s+=EN(x-5,ly,l,{size:7.6});ly+=11});
+    if(cwx){s+=T(x-5,ly,cwx[0],{size:8,anchor:"end",fill:QC.teal,weight:600});ly+=11;s+=EN(x-5,ly,cwx[1],{size:7.4,fill:QC.teal});ly+=11}
+    nl.forEach(l=>{s+=T(x-5,ly,l,{size:8,anchor:"end",fill:QC.bronze,weight:600});ly+=11});ne.forEach(l=>{s+=EN(x-5,ly,l,{size:7.4,fill:QC.bronze});ly+=11});x-=C[3][2];
     s+=T(x-5,cy,String(L1.qty),{size:8.8,anchor:"end",weight:600});x-=C[4][2];
     s+=T(x-5,cy,N(it.w)?String(N(it.w)):"—",{size:8.8,anchor:"end"});x-=C[5][2];
     s+=T(x-5,cy,N(it.h)?String(N(it.h)):"—",{size:8.8,anchor:"end"});x-=C[6][2];
@@ -2783,7 +2859,8 @@ function quoteSVGs(q,logo,stamp,sign){
     secs.forEach(sec=>{ensure(48);if(sec.ar||sec.en){s+=`<rect x="${X1}" y="${y}" width="${W}" height="20" rx="3" fill="${QC.soft}"/>`+T(X2-8,y+14,sec.ar,{size:9.6,anchor:"end",weight:700,fill:QC.teal})+EN(X1+8,y+14,sec.en,{size:7.8,weight:700,fill:QC.teal,anchor:"start"});y+=26}
       sec.lines.forEach((ln,li)=>{const la=wrapText(ln.ar,92),le=wrapText(ln.en,112);ensure(la.length*12.5+le.length*10+5);
         la.forEach((l,k)=>{s+=T(X2-(k?20:8),y+3,(k?"":"•  ")+l,{size:8.8,anchor:"end"});y+=12.5});le.forEach(l=>{s+=EN(X2-20,y,l,{size:7.2});y+=10});y+=4});y+=4});
-    const sp=q.specs||{},spE=q.specsEn||{};const chosen=[[sp.paintColor||sp.paintCode?`الدهان: ${[sp.paintColor,sp.paintCode].filter(Boolean).join(" ")}`:"",sp.paintColor||sp.paintCode?`Paint: ${[enOf(sp.paintColor,spE.paintColor),sp.paintCode].filter(Boolean).join(" ")}`:""],[sp.glassColor?`الزجاج: ${sp.glassColor}`:"",sp.glassColor?`Glass: ${enOf(sp.glassColor,spE.glassColor)}`:""],[sp.accColor?`الإكسسوارات: ${sp.accColor}`:"",sp.accColor?`Accessories: ${enOf(sp.accColor,spE.accColor)}`:""]].filter(x=>x[0]);
+    const dash=v=>!String(v||"").trim()||/^[-–—\s]+$/.test(String(v));const CCH="حسب اختيار العميل",CCE="As per client's choice";
+    const sp0=q.specs||{},spE0=q.specsEn||{};const sp={...sp0},spE={...spE0};["paintColor","glassColor","accColor"].forEach(k=>{if(dash(sp[k])){sp[k]=CCH;spE[k]=CCE}});if(dash(sp.paintCode))sp.paintCode="";const chosen=[[sp.paintColor||sp.paintCode?`الدهان: ${[sp.paintColor,sp.paintCode].filter(Boolean).join(" ")}`:"",sp.paintColor||sp.paintCode?`Paint: ${[enOf(sp.paintColor,spE.paintColor),sp.paintCode].filter(Boolean).join(" ")}`:""],[sp.glassColor?`الزجاج: ${sp.glassColor}`:"",sp.glassColor?`Glass: ${enOf(sp.glassColor,spE.glassColor)}`:""],[sp.accColor?`الإكسسوارات: ${sp.accColor}`:"",sp.accColor?`Accessories: ${enOf(sp.accColor,spE.accColor)}`:""]].filter(x=>x[0]);
     if(chosen.length){ensure(36);s+=`<rect x="${X1}" y="${y}" width="${W}" height="30" rx="3" fill="#fff" stroke="${QC.line}"/>`+T(X2-8,y+13,"الألوان المختارة:  "+chosen.map(x=>x[0]).join("   ·   "),{size:8.8,anchor:"end",weight:600})+EN(X2-8,y+24,"Selected colours:  "+chosen.map(x=>x[1]).filter(Boolean).join("   ·   "),{size:7.2});y+=38}
     y+=8}}
   const pays=(q.payTerms||[]).filter(p=>N(p.pct)>0);
@@ -2829,7 +2906,7 @@ async function codesPdf(){if(S.pdfBusy)return;S.pdfBusy=true;render();
   try{const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});pdf.addImage(await svgToJpeg(codesSVG(logo),3.5,595,842),"JPEG",0,0,210,297);
     const b=pdf.output("blob");if(S.downloads)await S.downloads.save({filename:"جدول-رموز-البنود-والأدوار.pdf",data:b});else toast("التنزيل غير متاح هنا")}catch(e){if(!(e&&e.code==="declined"))toast("تعذّر إنشاء ملف PDF")}
   S.pdfBusy=false;render()}
-async function quotePdfBlob(q){if(q===S.qd&&S.sample&&S.canWrite&&q.status!=="معتمد"&&Object.keys(qMissingEn(q)).length){try{await qTranslate(true)}catch(e){}}const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
+async function quotePdfBlob(q,force){if(!force&&q===S.qd&&q.status!=="معتمد"){const n=qChecks(q).length;if(n&&!confirm(`فيه ${n} ملاحظة في «مراجعة العرض» ما انحلت.\nتبي تطلع الملف كذا؟`))throw{code:"declined"}}if(q===S.qd&&S.sample&&S.canWrite&&q.status!=="معتمد"&&Object.keys(qMissingEn(q)).length){try{await qTranslate(true)}catch(e){}}const {jsPDF}=await loadJsPdf();const logo=await logoHref(true);const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true});
   const co=CO();const stamp=await assetDataUrl(co.stamp),sign=await assetDataUrl(co.signature);const pgs=quoteSVGs(q,logo,stamp,sign);for(let i=0;i<pgs.length;i++){if(i)pdf.addPage("a4","portrait");pdf.addImage(await svgToJpeg(pgs[i],3.5,595,842),"JPEG",0,0,210,297)}return pdf.output("blob")}
 /* file name always in English: Quotation (QTG-2026-1606) Majed Al-Ghamdi.pdf */
 const qFileName=q=>{let n=enOf(q.client?.name,q.client?.nameEn)||"";if(!n||hasAr(n))n=arName(q.client?.name||"");n=String(n).split(/\s+-\s+/)[0].trim();const no=String(q.no||"").replace(/^.*?-(?:19|20)\d{2}-/,"");return `Quotation (${no}${q.rev?`-R${q.rev}`:""}) ${n}.pdf`.replace(/[\\/:*?"<>|]/g,"-").replace(/\s+/g," ")};
@@ -2882,10 +2959,11 @@ function quoteEditor(){
     </div></div>
     <div class="card"><h3>بيانات العرض</h3><div class="grid">
       ${qIn("date","تاريخ العرض","date")}${qIn("validDays","مدة صلاحية العرض (يوم)","number")}${qIn("deliveryDays","مدة التنفيذ (يوم عمل بعد الدفعة الأولى)","number")}${qIn("minArea","أقل مساحة محسوبة للقطعة م² (افتراضي 1)","number")}${qIn("preparedBy","معدّ العرض")}${qIn("preparedRole","المسمى")}
-    </div><label class="qvilla" ${W_?'data-act="q-villa"':""}><input type="checkbox" ${q.multiVilla?"checked":""} ${W_?"":"disabled"} tabindex="-1"> <b>العميل عنده أكثر من فيلا</b> <span class="small muted">يضيف خانة «رقم الفيلا» لكل بند، ويظهر في عرض السعر مع إجمالي كل فيلا</span></label></div>
+    </div><label class="qvilla" ${W_?'data-act="q-villa"':""}><input type="checkbox" ${q.multiVilla?"checked":""} ${W_?"":"disabled"} tabindex="-1"> <b>العميل عنده أكثر من فيلا</b> <span class="small muted">يضيف خانة «رقم الفيلا» لكل بند، ويظهر في عرض السعر مع إجمالي كل فيلا</span></label>${q.multiVilla&&W_?`<div class="toolbar" style="justify-content:flex-start;margin-top:6px"><button class="ghost small" data-act="q-villanum">ترقيم كل فيلا لحالها (V1-1، V2-1…)</button></div>`:""}</div>
+    ${qReviewCard(q)}
     <div class="card"><h3>البنود <span class="toolbar">${W_&&S.sample?(S.ex["qtr:"+S.qid]&&S.ex["qtr:"+S.qid].busy?`<span class="spin" aria-hidden="true"></span><span class="small">جارٍ الترجمة…</span>`:`<button data-act="q-translate">ترجمة النصوص للإنجليزي</button>`):""}${W_&&S.qsel.size?(S.confirm==="q-delsel"?`<button class="danger armed" data-act="q-delsel">تأكيد حذف ${S.qsel.size} بند</button>`:`<button class="danger" data-act="q-delsel">حذف المحدد (${S.qsel.size})</button>`):""}${W_?`<span class="addn"><input id="q-addn" type="number" min="1" max="200" inputmode="numeric" placeholder="العدد" aria-label="عدد البنود المراد إضافتها"><button data-act="q-addn">إضافة بنود</button></span><button data-act="q-add">+ بند</button>`:""}</span></h3><datalist id="floors-dl"><option value="B">بيزمنت</option><option value="G">أرضي</option><option value="F">أول</option><option value="S">ثاني</option><option value="T">ثالث</option><option value="R">روف / سطح</option></datalist>
       <div class="tablebox"><table class="qitems"><thead><tr><th><input type="checkbox" data-qselall="1" aria-label="تحديد كل البنود" ${(q.items||[]).length&&(q.items||[]).every(it=>S.qsel.has(it.id))?"checked":""}></th><th>م</th><th>رقم الفتحة</th>${q.multiVilla?"<th>الفيلا</th>":""}<th>الدور</th><th>النوع</th><th>الرمز</th><th>النظام</th><th>الوصف (عربي / English)</th><th>العرض مم</th><th>الارتفاع مم</th><th>العدد</th><th>التسعير</th><th>السعر</th><th>المساحة م²</th><th>الإجمالي</th><th></th></tr></thead><tbody>
-      ${(q.items||[]).map((it,i)=>{const L1=qLine(q,it);return `<tr class="${it.unclear?"unclear":""}${S.qsel.has(it.id)?" selrow":""}"><td><input type="checkbox" data-qsel="${esc(it.id)}" ${S.qsel.has(it.id)?"checked":""} aria-label="تحديد البند"></td><td class="num qserial">${i+1}</td><td>${qCell(`items.${i}.ref`,"text","56px",'placeholder="W1"')}</td>${q.multiVilla?`<td>${qCell(`items.${i}.villa`,"text","44px",'placeholder="1" inputmode="numeric"')}</td>`:""}<td>${qCell(`items.${i}.floor`,"text","40px",'list="floors-dl" maxlength="4" class="floorin" dir="ltr"')}</td><td>${qSel(`items.${i}.type`,Q_TYPES,"128px")}</td><td><span class="tcode">${esc(typeCode(it,q)||"—")}</span></td><td>${KOPT(it.type).base==="sliding"?qSel(`items.${i}.sys`,SYS_OPTS,"92px"):it.type==="cw_pushout"?`<label class="small muted" style="display:grid;gap:2px">عدد البوش اوت${qSel(`items.${i}.pushN`,{"1":"1","2":"2","3":"3","4":"4","5":"5","6":"6"},"70px")}</label>`:`<span class="muted small">—</span>`}${KOPT(it.type).base==="sliding"&&KOPT(it.type).fix?`<div style="margin-top:4px">${qSel(`items.${i}.fixPos`,{up:"ثابت علوي",down:"ثابت سفلي"},"92px")}</div>`:""}</td><td>${qCell(`items.${i}.desc`,"text","150px",'placeholder="الوصف بالعربي"')}<div style="margin-top:4px">${qCell(`items.${i}.descEn`,"text","150px",'dir="ltr" placeholder="English description"')}</div></td><td>${qCell(`items.${i}.w`,"number","70px")}</td><td>${qCell(`items.${i}.h`,"number","70px")}</td><td>${qCell(`items.${i}.qty`,"number","50px")}</td><td>${qSel(`items.${i}.pricing`,PRICING,"110px")}</td><td>${qCell(`items.${i}.price`,"number","80px")}${N(it.price)!==defPrice(it.type,it.sys||defSys(q))&&it.type!=="other"&&defPrice(it.type,it.sys||defSys(q))?`<div class="small muted" title="السعر الافتراضي">افتراضي ${defPrice(it.type,it.sys||defSys(q))}</div>`:""}${it.type==="cw_pushout"||N(it.addon)?`<div class="small">+ بوش اوت ${qCell(`items.${i}.addon`,"number","60px")}${it.type==="cw_pushout"&&N(it.pushN)>1?` <span class="muted">× <span class="num">${N(it.pushN)}</span></span>`:""}</div>`:""}</td><td class="num">${L1.totalArea?L1.totalArea.toFixed(2):"—"}${L1.ded?`<div class="small" style="color:var(--warn)">خُصم <span class="num">${L1.ded.toFixed(2)}</span> م² (${esc(qKids(q,it).map(x=>x.ref).join("، "))})</div>`:""}</td><td><b>${M(L1.total)}</b></td>
+      ${(q.items||[]).map((it,i)=>{const L1=qLine(q,it);return `<tr class="${it.unclear?"unclear":""}${S.qsel.has(it.id)?" selrow":""}"><td><input type="checkbox" data-qsel="${esc(it.id)}" ${S.qsel.has(it.id)?"checked":""} aria-label="تحديد البند"></td><td class="num qserial">${i+1}</td><td>${qCell(`items.${i}.ref`,"text","56px",'placeholder="W1"')}</td>${q.multiVilla?`<td>${qCell(`items.${i}.villa`,"text","44px",'placeholder="1" inputmode="numeric"')}</td>`:""}<td>${qCell(`items.${i}.floor`,"text","40px",'list="floors-dl" maxlength="4" class="floorin" dir="ltr"')}</td><td>${qSel(`items.${i}.type`,Q_TYPES,"128px")}</td><td><span class="tcode">${esc(typeCode(it,q)||"—")}</span></td><td>${KOPT(it.type).base==="sliding"?qSel(`items.${i}.sys`,SYS_OPTS,"92px"):KOPT(it.type).base==="cw"?qCwOpts(q,it,i):`<span class="muted small">—</span>`}${qExemptOpt(it,i)}${KOPT(it.type).base==="sliding"&&KOPT(it.type).fix?`<div style="margin-top:4px">${qSel(`items.${i}.fixPos`,{up:"ثابت علوي",down:"ثابت سفلي"},"92px")}</div>`:""}</td><td>${qCell(`items.${i}.desc`,"text","150px",'placeholder="الوصف بالعربي"')}<div style="margin-top:4px">${qCell(`items.${i}.descEn`,"text","150px",'dir="ltr" placeholder="English description"')}</div><div class="qnote">${qCell(`items.${i}.note`,"text","150px",'placeholder="ملاحظة تنطبع تحت البند"')}${String(it.note||"").trim()?qCell(`items.${i}.noteEn`,"text","150px",'dir="ltr" placeholder="Note in English"'):""}</div></td><td>${qCell(`items.${i}.w`,"number","70px")}</td><td>${qCell(`items.${i}.h`,"number","70px")}</td><td>${qCell(`items.${i}.qty`,"number","50px")}</td><td>${qSel(`items.${i}.pricing`,PRICING,"110px")}</td><td>${qCell(`items.${i}.price`,"number","80px")}${N(it.price)!==defPrice(it.type,it.sys||defSys(q))&&it.type!=="other"&&defPrice(it.type,it.sys||defSys(q))?`<div class="small muted" title="السعر الافتراضي">افتراضي ${defPrice(it.type,it.sys||defSys(q))}</div>`:""}${it.type==="cw_pushout"||N(it.addon)?`<div class="small">+ بوش اوت ${qCell(`items.${i}.addon`,"number","60px")}${it.type==="cw_pushout"&&N(it.pushN)>1?` <span class="muted">× <span class="num">${N(it.pushN)}</span></span>`:""}</div>`:""}</td><td class="num">${L1.totalArea?L1.totalArea.toFixed(2):"—"}${L1.ded?`<div class="small" style="color:var(--warn)">خُصم <span class="num">${L1.ded.toFixed(2)}</span> م² (${esc(qKids(q,it).map(x=>x.ref).join("، "))})</div>`:""}</td><td><b>${M(L1.total)}</b></td>
         <td>${W_?`<span class="toolbar" style="gap:2px;flex-wrap:nowrap"><button class="ghost" data-act="q-mv" data-i="${i}" data-d="-1" ${i?"":"disabled"} aria-label="لأعلى">↑</button><button class="ghost" data-act="q-mv" data-i="${i}" data-d="1" ${i<q.items.length-1?"":"disabled"} aria-label="لأسفل">↓</button>${/^(cw|fixed)/.test(it.type||"")&&!/[A-Za-z]$/.test(String(it.ref||"").trim())&&!qKids(q,it).length?`<button class="ghost" data-act="q-door" data-i="${i}" title="باب داخل الواجهة: يُخصم من مساحتها ويُسعّر لحاله">+ باب</button>`:""}${S.confirm==="qi:"+it.id?`<button class="danger armed" data-act="q-del" data-i="${i}" data-id="${esc(it.id)}">تأكيد</button>`:`<button class="danger ghost" data-act="q-del" data-i="${i}" data-id="${esc(it.id)}">حذف</button>`}</span>`:""}</td></tr>`}).join("")}
       </tbody></table></div>
       <details class="codes"><summary class="small" style="cursor:pointer;font-weight:600">جدول الرموز (البنود والأدوار)</summary>
@@ -2931,12 +3009,12 @@ async function approveQuote(){
   if(S.sample&&Object.keys(qMissingEn(q)).length)await qTranslate(true);
   await qSaveNow();const t=qTotals(q);const sp=q.specs||{};toast("جارٍ إنشاء ملف العميل…");
   const y=new Date().getFullYear();const nums=S.clients.map(x=>{const m=/(\d+)$/.exec(x.fileNo||"");return m?+m[1]:0});const fileNo=`${y}-${String((Math.max(0,...nums)||0)+1).padStart(3,"0")}`;
-  const files={};
+  const files={};const sheetsF=(q.sheets||[]).map(f=>({id:f.id,name:f.name,type:f.type||"",size:f.size||0,at:f.at||new Date().toISOString()}));if(sheetsF.length)files.measSheetsPre=sheetsF;
   if(S.assets){try{const b=await quotePdfBlob(q);const name=qFileName(q);const r=await S.assets.upload(new File([b],name,{type:"application/pdf"}));files.quote=[{id:r.id,name,type:"application/pdf",size:r.sizeBytes,at:new Date().toISOString()}]}catch(e){}}
   const alu=(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]&&N(it.w)&&N(it.h)).map(it=>{const rc=recipeById(recipeIdFor(KINDS[it.type][2],it.sys||sysFromText(it.desc)||sysFromText(q.specs&&q.specs.system)));return{id:uid(),ref:it.ref||"",w:N(it.w),h:N(it.h),qty:N(it.qty)||1,recipe:rc?rc.id:"",system:rc?rc.system:"",type:rc?rc.name:"",group:"regular",floor:it.floor||"",note:[it.floor?`الدور ${it.floor}`:"",it.desc].filter(Boolean).join(" - ")}});
   const lc=q.linkedClient&&S.clients.find(x=>x._id===q.linkedClient);
   if(lc){const patch={quoteNo:q.no+(q.rev?`-R${q.rev}`:""),quoteValue:t.net,quoteVatMode:"قبل الضريبة",quoteNet:t.net,quoteVat:t.vat,quoteTotal:t.total,contractValue:t.total,quoteId:S.qid,status:"تم التعميد",approvalDate:lc.approvalDate||today()};
-    if(files.quote){patch.files={...(lc.files||{}),quote:[...((lc.files||{}).quote||[]),...files.quote]}}
+    {const lf={...(lc.files||{})};if(files.quote)lf.quote=[...(lf.quote||[]),...files.quote];if(files.measSheetsPre){const have=new Set((lf.measSheetsPre||[]).map(f=>f.id));lf.measSheetsPre=[...(lf.measSheetsPre||[]),...files.measSheetsPre.filter(f=>!have.has(f.id))]}if(files.quote||files.measSheetsPre)patch.files=lf}
     if(!(lc.colors&&(lc.colors.alu?.color||lc.colors.glass?.type)))patch.colors={alu:{color:sp.paintColor||"",code:sp.paintCode||"",finish:sp.paintFinish||"",system:[sp.system,sp.profileThk].filter(Boolean).join(" - ")},glass:{type:sp.glassType||"",thickness:sp.glassThk||"",color:sp.glassColor||""},acc:{brand:sp.accType||"",color:sp.accColor||""}};
     try{await write(lc._id,patch);S.qd={...S.qd,status:"معتمد",clientId:lc._id,approvedAt:new Date().toISOString()};await qSaveNow();S.qid=null;S.qd=null;S.section="clients";go(lc._id,"meas");toast("تم تعميد العرض وتحديث ملف العميل. الخطوة التالية: المقاسات النهائية")}catch(e){handleWriteErr(e)}return}
   const doc={name:q.client.name.trim(),phone:q.client.phone||"",location:locFmt(q.client.location)||q.client.project||"",project:q.client.project||"",fileNo,approvalDate:today(),status:"تم التعميد",
@@ -2959,7 +3037,15 @@ For every opening (window, door, facade, partition…) return:
 - floor: the floor of the opening if written: "B" basement (بيزمنت/قبو), "G" ground (أرضي), "F" first (أول), "S" second (ثاني), "T" third (ثالث), "R" roof (روف/سطح/ملحق); "" if not written.
 - sys: "royal" or "saraya" for sliding windows if known from the code or text, else "".
 - fixPos: "up" or "down" for sliding windows with a fixed panel (from F UP / F DO), else "".
-- pushN: for cw_pushout only, the number of push-out vents if written (e.g. "C+P ×3", "3 بوش اوت", "عدد 2 بوش"), else 1.
+- pushN: for cw_pushout only, the number of push-out vents: a CIRCLED number written next to the curtain-wall description (① = 1, ② = 2), or text such as "مع 4 بوش اوت", "C+P ×3", "عدد 2 بوش"; otherwise count the V symbols in the small sketch (a crossed-out V does not count; a two-column sketch with a V in each column = 2). Default 1.
+- villa: the villa number when the sheet says "فيلا رقم ①/②" (the circled number at the TOP-LEFT of the page is the SHEET number, not the villa). The villa applies to every line after it until it changes. "" if not written.
+- note: any remark written for the line on the sheet, in Arabic, e.g. "مرفوع من الأرض 75 سم", "كل السحابات 2100 والباقي ثابت", "غرفة الوالدة", "غرفة الحارس", "الملحق", "مطبخ", "حمام", "سلم". "" if none.
+SHEET READING RULES OF THE FACTORY (follow exactly):
+- Floor letters in the remarks column: G = ground, F = first; "الملحق" = R. A letter starts AT the line where it is written and continues to the following lines until another letter appears.
+- Sketch symbols: F = fixed; V (pointing up) = push-out → type cw_pushout (curtain wall or structural with push-out); Λ (pointing down) = awning, with F above/below = awningf; arrows →|← = sliding. If two sketches are drawn between two lines, give each sketch to the line whose type matches it (Λ to the awning line, V to the curtain-wall line).
+- Crossed-out text or numbers are cancelled: use the value written instead of them.
+- 〃 or " " " means the same description as the line above.
+- Wall/opening numbers written beside façades (e.g. 95 / 1945 / 2000 / 2149) are NOT spandrel glass and do not change the item; the façade keeps its full size unless the sheet explicitly says spandrel (سباندرل).
 ${CODE_PROMPT}
 - type: best match of these keys: ${KIND_PROMPT}, other (general works / non-window item).
 - desc: short ARABIC description including the room/location if written (e.g. "شباك سحاب - غرفة النوم").
@@ -2976,7 +3062,7 @@ Also return:
 - stated_total: total pieces written on the sheet (number) or null.
 - flags: short ARABIC notes about unclear digits (best reading + alternative), unit assumptions, missing sizes, unusual sizes compared to similar openings, anything a salesperson should double-check.
 Reply with ONLY this JSON:
-{"items":[{"ref":"W1","floor":"G","type":"sliding2f","sys":"royal","fixPos":"up","desc":"","w_mm":1500,"h_mm":1200,"qty":1,"unclear":false,"alt":""}],"client":{"name":"","phone":"","project":"","location":""},"unit":"cm","stated_total":null,"flags":[]}`}
+{"items":[{"ref":"W1","villa":"","floor":"G","type":"sliding2f","sys":"royal","fixPos":"up","pushN":1,"desc":"","note":"","w_mm":1500,"h_mm":1200,"qty":1,"unclear":false,"alt":""}],"client":{"name":"","phone":"","project":"","location":""},"unit":"cm","stated_total":null,"flags":[]}`}
 async function qSheetUpload(files){
   if(!S.assets){toast("رفع الملفات متاح لمن يملك صلاحية «محرر»");return}
   S.busy.qsheet=true;render();const got=await upload(files);S.busy.qsheet=false;
@@ -2994,11 +3080,13 @@ async function qSheetRead(){
     for(let i=0;i<pages.length;i++){st.msg=`جارٍ قراءة الصفحة ${i+1} من ${pages.length}… (قد تأخذ دقيقة)`;render();
       const out=await readPage(qSheetPrompt,i+1,pages.length,pages[i],st.ctl.signal,"items",sg=>{st.msg=sg==="verify"?`مراجعة أرقام الصفحة ${i+1} من ${pages.length} والتأكد منها…`:`قراءة الصفحة ${i+1} من ${pages.length} بدقة عالية…`;render()});
       (out&&out.items||[]).forEach(x=>{const type=Q_TYPES[x.type]?x.type:"sliding2";
-        items.push({id:uid(),ref:toLat(String(x.ref||"")).trim(),floor:flr(x.floor).slice(0,4),type,desc:String(x.desc||"")+(x.unclear?` (رقم غير واضح${x.alt?`، بديل: ${x.alt}`:""})`:""),w:Math.round(N(x.w_mm)),h:Math.round(N(x.h_mm)),qty:Math.max(1,Math.round(N(x.qty)||1)),pricing:type==="other"?"lump":KOPT(type).unit?"unit":"m2",sys:(x.sys==="royal"||x.sys==="saraya")?x.sys:defSys(q),fixPos:x.fixPos==="down"?"down":"up",price:defPrice(type,(x.sys==="royal"||x.sys==="saraya")?x.sys:defSys(q)),addon:defAddon(type),unclear:!!x.unclear,...(type==="cw_pushout"&&N(x.pushN)>1?{pushN:String(Math.round(N(x.pushN)))}:{})})});
+        items.push({id:uid(),ref:toLat(String(x.ref||"")).trim(),floor:flr(x.floor).slice(0,4),type,desc:String(x.desc||"")+(x.unclear?` (رقم غير واضح${x.alt?`، بديل: ${x.alt}`:""})`:""),w:Math.round(N(x.w_mm)),h:Math.round(N(x.h_mm)),qty:Math.max(1,Math.round(N(x.qty)||1)),pricing:type==="other"?"lump":KOPT(type).unit?"unit":"m2",sys:(x.sys==="royal"||x.sys==="saraya")?x.sys:defSys(q),fixPos:x.fixPos==="down"?"down":"up",price:defPrice(type,(x.sys==="royal"||x.sys==="saraya")?x.sys:defSys(q)),addon:defAddon(type),unclear:!!x.unclear,...(type==="cw_pushout"&&N(x.pushN)>1?{pushN:String(Math.round(N(x.pushN)))}:{}),...(String(x.villa||"").trim()?{villa:toLat(String(x.villa)).trim()}:{}),...(String(x.note||"").trim()?{note:String(x.note).trim()}:{})})});
       if(out&&out.client)for(const k of ["name","phone","project","location"])if(out.client[k]&&!client[k])client[k]=String(out.client[k]);
       if(out&&N(out.stated_total)>0)stated+=N(out.stated_total);
       (out&&out.flags||[]).forEach(t=>t&&flags.push(`ص${i+1}: ${t}`));}
     qSplitDoors(q,items);
+    {let v="";items.forEach(x=>{if(vKey(x))v=vKey(x);else if(v)x.villa=v});if(items.some(x=>vKey(x)))q.multiVilla=true;
+     let f="";items.forEach(x=>{if(x.floor)f=x.floor;else if(f)x.floor=f})}
     const cnt=sum(items,x=>x.qty);if(stated&&stated!==cnt)flags.unshift(`المكتوب في الورقة ${stated} قطعة لكن المستخرج ${cnt}. راجع الأسطر.`);
     items.forEach(x=>{if(!(x.w>0&&x.h>0)&&x.type!=="other")flags.push(`«${x.ref}» بدون مقاس واضح، أدخله يدوياً.`)});
     // replace the single untouched starter line, otherwise append
@@ -3032,6 +3120,12 @@ async function act(el){
     if(S.qid&&!S.id){await qSaveNow();S.qid=null;S.qd=null;if(S.qFrom){const f=S.qFrom;S.qFrom=null;go(f.id,f.tab);return}S.section="quotes";try{history.replaceState(null,"","#quotes")}catch(e){location.hash="quotes"}render();window.scrollTo(0,0);return}
     location.hash="";S.id=null;render();window.scrollTo(0,0);return}
   if(a.startsWith("pl-")){await planAct(a,el);return}
+  if(a==="q-rv-ok"&&S.qd){S.qd.reviewOk={...(S.qd.reviewOk||{}),[el.dataset.id]:true};qScheduleSave();render();return}
+  if(a==="q-rv-ai"){qReviewAI();return}
+  if(a==="q-rv-send"){const t=(document.getElementById("qrv-in")||{}).value;qReviewChat(t);return}
+  if(a==="q-rv-undo"&&S.qd){const m=(S.qd.reviewChat||[])[+el.dataset.i];if(m&&m.undo){const u=m.undo;S.qd.items=u.items;S.qd.specs=u.specs;S.qd.cwDepth=u.cwDepth;S.qd.glassName=u.glassName;S.qd.reviewOk=u.reviewOk;m.undone=true;qScheduleSave();render();toast("تم التراجع")}return}
+  if(a==="q-exempt"&&S.qd){const it=S.qd.items[+el.dataset.i];if(it){it.exempt=!it.exempt;qScheduleSave();render()}return}
+  if(a==="q-villanum"&&S.qd){const cnt={};let last="";(S.qd.items||[]).forEach(it=>{const v=vKey(it)||"1";const r=toLat(String(it.ref||"")).trim();if(/[A-Za-z]$/.test(r)&&/\d[A-Za-z]$/.test(r)&&last){it.ref=last+r.slice(-1).toUpperCase();return}cnt[v]=(cnt[v]||0)+1;it.ref=`V${v}-${cnt[v]}`;last=it.ref});qScheduleSave();render();toast("رُقّمت البنود لكل فيلا لحالها: V1-1… V2-1…",{kind:"ok"});return}
   if(a==="q-villa"&&S.qd){S.qd.multiVilla=!S.qd.multiVilla;if(S.qd.multiVilla)(S.qd.items||[]).forEach(it=>{if(!vKey(it))it.villa="1"});qScheduleSave();render();toast(S.qd.multiVilla?"فعّلت خانة رقم الفيلا. اكتب رقم الفيلا لكل بند":"ألغيت خانة الفيلا من العرض",{kind:"ok"});return}
   if(a==="buy-dupok"&&c){await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,dupOk:true}:r));toast("تم. لن تظهر علامة التكرار على هذه الفاتورة");return}
   if(a==="buy-cat"){S.buyCat=el.dataset.v||"";render();return}
@@ -3437,7 +3531,7 @@ document.addEventListener("input",onField);
 /* a field highlighted in yellow (missing / to check) turns white as soon as it is filled */
 document.addEventListener("input",e=>{const el=e.target;if(!el||!el.closest)return;const f=el.closest(".fld.need,.fld.miss");if(f){const ok=String(el.value||"").trim()!=="";f.classList.toggle("need",!ok);f.classList.toggle("miss",!ok);const b=f.querySelector("span>b.neg");if(b)b.style.display=ok?"none":""}const tr=el.closest("tr.unclear");if(tr&&el.dataset&&(el.dataset.q||el.dataset.ex))tr.classList.remove("unclear")},true);
 document.addEventListener("input",e=>{const el=e.target;if(el&&(el.id==="plp-w"||el.id==="plp-s")){S.plPick={...(S.plPick||{}),[el.id==="plp-w"?"w":"s"]:el.value};return}if(!el||!el.dataset||el.tagName==="SELECT")return;if(el.dataset.pl!=null&&el.type!=="date")S.plEd[el.dataset.pl]=el.value;else if(el.dataset.pln!=null)S.plNew[el.dataset.pln]=el.value;else if(el.dataset.plw!=null)S.plW[el.dataset.plw]=el.value});
-document.addEventListener("input",e=>{if(e.target&&e.target.id==="exc-in")S.excDraft=e.target.value;if(e.target&&e.target.id==="cc-in")S.ccDraft=e.target.value});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="qrv-in")S.qrvDraft=e.target.value;if(e.target&&e.target.id==="exc-in")S.excDraft=e.target.value;if(e.target&&e.target.id==="cc-in")S.ccDraft=e.target.value});
 document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.dataset.ib&&el.tagName!=="SELECT"){const i=el.dataset.ib.lastIndexOf("|");(S.draft["ib:"+el.dataset.ib.slice(0,i)]=S.draft["ib:"+el.dataset.ib.slice(0,i)]||{})[el.dataset.ib.slice(i+1)]=toLat(el.value)}});
 /* drag & drop / paste anywhere in a client file → smart intake */
 (()=>{let depth=0;const hasFiles=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files");const can=()=>S.id&&S.canWrite&&S.assets&&!S.settings;
@@ -3508,7 +3602,7 @@ document.addEventListener("change",async e=>{
   }
 });
 window.addEventListener("hashchange",fromHash);
-document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.plother){S.plOther=d.open;return}if(d.dataset&&d.dataset.pladdp){S.plAddOpen=d.open;return}if(d.dataset&&d.dataset.plrates){S.plRates=d.open;return}if(d.dataset&&d.dataset.plteam){S.plTeam=d.open;return}if(d.dataset&&d.dataset.calcedit){S.openCalcEdit=d.open;return}if(d.dataset&&d.dataset.spectxt){S.openSpecTxt=d.open;return}if(d.dataset&&d.dataset.en){S.openEn=d.open;return}if(d.dataset&&d.dataset.shop){if(d.open)S.openShop=d.dataset.shop;else if(S.openShop===d.dataset.shop)S.openShop=null;return}if(d.dataset&&d.dataset.ri!=null){if(d.open)S.openRecipe=+d.dataset.ri;else if(S.openRecipe===+d.dataset.ri)S.openRecipe=null}},true);
+document.addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.qrv){S.qrvOpen=d.open;return}if(d.dataset&&d.dataset.plother){S.plOther=d.open;return}if(d.dataset&&d.dataset.pladdp){S.plAddOpen=d.open;return}if(d.dataset&&d.dataset.plrates){S.plRates=d.open;return}if(d.dataset&&d.dataset.plteam){S.plTeam=d.open;return}if(d.dataset&&d.dataset.calcedit){S.openCalcEdit=d.open;return}if(d.dataset&&d.dataset.spectxt){S.openSpecTxt=d.open;return}if(d.dataset&&d.dataset.en){S.openEn=d.open;return}if(d.dataset&&d.dataset.shop){if(d.open)S.openShop=d.dataset.shop;else if(S.openShop===d.dataset.shop)S.openShop=null;return}if(d.dataset&&d.dataset.ri!=null){if(d.open)S.openRecipe=+d.dataset.ri;else if(S.openRecipe===+d.dataset.ri)S.openRecipe=null}},true);
 
 /* ---------- smart document intake: drop any file → classify → extract → review → auto-fill ---------- */
 const DOC_TYPES={
