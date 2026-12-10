@@ -213,6 +213,13 @@ tr.editing td{background:var(--accent-soft)}tr.editing input,tr.editing select{p
 .jr-s.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .jr-ic{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:700;background:var(--surface-2);color:var(--muted)}
 .jr-s.st-done .jr-ic{background:var(--ok-soft);color:var(--ok)}.jr-s.on .jr-ic{background:rgba(255,255,255,.22);color:#fff}
+.trk-kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px}.trk-k{display:grid;gap:5px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}.trk-kh{display:flex;justify-content:space-between;align-items:baseline}.trk-kh .num{font-weight:700;font-size:1.1rem}
+.trk-grp{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.trk-g{display:grid;gap:1px;text-align:start;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;cursor:pointer;min-height:0}.trk-g:hover{border-color:var(--accent)}
+.trk-bulk{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 12px;margin-bottom:10px;border-radius:10px;background:var(--accent-soft)}.trk-rem{display:flex;gap:6px;align-items:center;font-weight:400}.trk-rem input{width:auto;min-height:0}
+.trk-t th.trk-h{font-size:.76rem;white-space:nowrap;text-align:center}.trk-t .trk-sub th{font-size:.72rem;font-weight:600;padding-top:0;text-align:center}.trk-t th.m{color:var(--accent)}.trk-t th.i{color:var(--bronze)}
+.trk-c{text-align:center;padding:4px}.trk-b{width:30px;height:30px;min-height:0;padding:0;border-radius:8px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;color:#fff;cursor:pointer}.trk-b:hover{border-color:var(--accent)}.trk-b.on.m{background:var(--accent);border-color:var(--accent)}.trk-b.on.i{background:var(--ok);border-color:var(--ok)}
+.pc-trk{color:var(--muted)}
+@media(max-width:640px){.trk-kpis{grid-template-columns:1fr}.trk-b{width:26px;height:26px}}
 .jr-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}.jr-sh .jr-pd{margin:0}.jr-pb{font:inherit;font-size:.8rem;padding:4px 12px;min-height:0;border-radius:999px;border:1px solid var(--ok);background:var(--surface);color:var(--ok);cursor:pointer}.jr-pb:hover{background:var(--ok-soft)}.jb-ok{color:var(--ok);border-color:var(--ok)}.jr-s.st-mdone .jr-ic{background:var(--surface);color:var(--ok);outline:1.5px dashed var(--ok);outline-offset:-1.5px}.jr-s.on.st-mdone .jr-ic{background:transparent;color:#fff;outline-color:#fff}.jbar.st-mdone{border-inline-start-color:var(--ok);border-inline-start-style:dashed}.jbar.st-mdone .jb-st{color:var(--ok)}.jr-s.st-skip{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
 .jr-cnt{font-size:.72rem;padding:1px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted)}.jr-s.on .jr-cnt{background:rgba(255,255,255,.2);color:#fff}
 .jbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;margin:0 0 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--accent)}
@@ -679,7 +686,8 @@ function tabPay(c,k){
   <div class="card"><h3>إيصالات التحويل ${uploader("receipts","رفع إيصال")}</h3>${fileList(c,"receipts")}</div>`;
 }
 
-function tabInst(c){
+function tabInst(c){return trkCard(c,"inst")+tabInst0(c)}
+function tabInst0(c){
   const fk="inst:"+c._id;const list=[...(c.installs||[])].sort((a,b)=>(String(a.date)+(a.time||"")).localeCompare(String(b.date)+(b.time||"")));
   const cls={"مجدول":"s1","تم":"s3","مؤجل":"s2"};
   return `<div class="card"><h3>مواعيد التركيب</h3>
@@ -3338,6 +3346,10 @@ async function act(el){
   if(a==="q-villa"&&S.qd){S.qd.multiVilla=!S.qd.multiVilla;if(S.qd.multiVilla)(S.qd.items||[]).forEach(it=>{if(!vKey(it))it.villa="1"});qScheduleSave();render();toast(S.qd.multiVilla?"فعّلت خانة رقم الفيلا. اكتب رقم الفيلا لكل بند":"ألغيت خانة الفيلا من العرض",{kind:"ok"});return}
   if(a==="buy-dupok"&&c){await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,dupOk:true}:r));toast("تم. لن تظهر علامة التكرار على هذه الفاتورة");return}
   if(a==="buy-cat"){S.buyCat=el.dataset.v||"";render();return}
+  if(a==="trk-cell"&&c){await trkSet(c,[el.dataset.id],+el.dataset.j,"cell");return}
+  if(a==="trk-bulk"&&c&&S.trkSel&&S.trkSel.cid===c._id){const j=+el.dataset.j;const ids=[...S.trkSel.ids];await trkSet(c,ids,j,j<0?"reset":"bulk");toast(j<0?`رجعت ${ids.length} فتحة لبداية التصنيع`:`تعلّمت ${ids.length} فتحة: ${TRK[j][1]}`);S.trkSel=null;render();return}
+  if(a==="trk-clear"){S.trkSel=null;render();return}
+  if(a==="trk-gsel"&&c){const g=el.dataset.g;const ids=trkItems(c).its.filter(x=>(x.grp||"كل الفتحات")===g).map(x=>x.id);S.trkSel={cid:c._id,ids:new Set(ids)};render();return}
   if(a==="j-plan"){S.id=null;S.section="plan";if(el.dataset.add)S.plAddOpen=true;try{history.replaceState(null,"","#plan")}catch(e){}render();window.scrollTo(0,0);return}
   if(a==="j-skip"&&c){const k=el.dataset.k;const on=!(c.skip||{})[k];await write(c._id,{skip:{...(c.skip||{}),[k]:on},jLog:[...(c.jLog||[]),{at:new Date().toISOString(),k,act:on?"لا تنطبق":"تنطبق"}].slice(-100)});return}
   if(a==="j-done"&&c){const k=el.dataset.k;const on=!(c.manDone||{})[k];await write(c._id,{manDone:{...(c.manDone||{}),[k]:on?today():false},jLog:[...(c.jLog||[]),{at:new Date().toISOString(),k,act:on?"تمت يدوياً":"تراجع عن تمت"}].slice(-100)});toast(on?"تعلّمت الخطوة منجزة":"رجعت الخطوة غير منجزة");return}
@@ -3763,6 +3775,10 @@ document.addEventListener("input",e=>{const el=e.target;if(el&&el.dataset&&el.da
   document.addEventListener("paste",e=>{if(!can())return;const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA")&&!(e.clipboardData&&e.clipboardData.files.length))return;
     const fs=[...((e.clipboardData&&e.clipboardData.files)||[])];if(!fs.length)return;e.preventDefault();inboxAdd(fs.map((f,i)=>f.name&&f.name!=="image.png"?f:new File([f],`لصق-${today()}-${i+1}.png`,{type:f.type||"image/png"})))});
 })();
+document.addEventListener("change",e=>{const el=e.target;if(!el||!el.dataset)return;const c=S.id&&cur();if(!c)return;
+  if(el.dataset.trkrem){S.trkRem=el.checked;render();return}
+  if(el.dataset.trksel||el.dataset.trkall){if(!S.trkSel||S.trkSel.cid!==c._id)S.trkSel={cid:c._id,ids:new Set()};const set=S.trkSel.ids;
+    if(el.dataset.trkall){const ids=[...document.querySelectorAll("[data-trksel]")].map(x=>x.dataset.trksel);ids.forEach(id=>el.checked?set.add(id):set.delete(id))}else el.checked?set.add(el.dataset.trksel):set.delete(el.dataset.trksel);render();return}});
 document.addEventListener("change",async e=>{const el=e.target;if(!el||!S.qd||!el.dataset)return;
   if(S.qxfer&&el.dataset.qx){S.qxfer.t[el.dataset.qx]=el.checked;render();return}if(S.qxfer&&el.dataset.qxo!=null){S.qxfer.only=el.dataset.qxo==="1";render();return}
   if(el.dataset.pg){const v=N(toLat(el.value));if(!(v>0))return;const q=S.qd;const k=el.dataset.pg;const n=qApplyBook(q,{[k]:v});qScheduleSave();render();toast(n?`تغيّر سعر ${n} بند`:"ما تغيّر شي");return}
@@ -4658,6 +4674,43 @@ function groupSub(c,g,k){
   if(g.id==="g4")return k.remaining>0?`المتبقي ${money(k.remaining)}`:"مسدّد بالكامل";
   if(g.id==="g5")return c.handover&&c.handover.done?"تم التسليم ✓":(c.installs||[]).length?`${(c.installs||[]).length} موعد تركيب`:"لم يبدأ";
   const st=g.tabs.filter(t=>STAGES.some(s=>s[0]===t));const d=st.filter(t=>stageDone(c,t)).length;return st.length?`${d} من ${st.length} مكتملة`:""}
+/* ================= per-opening tracking: what is left in manufacturing and installation ================= */
+const TRK=[["cut","قص"],["asm","تجميع"],["ready","جاهز للتحميل"],["frame","حلق مركب"],["sash","درف وزجاج"],["seal","سيليكون وتشطيب"],["hand","مسلّم"]];
+const TRK_MFG=3;
+function trkItems(c){const fin=(c.alu||[]).filter(r=>N(r.w)>0&&N(r.h)>0);
+  if(fin.length)return{src:"المقاسات النهائية",its:fin.map(r=>({id:r.id,ref:r.ref||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,grp:[r.villa?`فيلا ${r.villa}`:"",r.floor?`الدور ${flr(r.floor)}`:""].filter(Boolean).join(" · "),kind:(recipeById(r.recipe)||{}).name||r.type||""}))};
+  const q=plQuoteOf(c);if(!q)return{src:"",its:[]};
+  return{src:`عرض السعر ${q.no||""}`,its:(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]&&N(it.w)>0&&N(it.h)>0).map(it=>({id:it.id,ref:it.ref||"",w:N(it.w),h:N(it.h),qty:N(it.qty)||1,grp:[q.multiVilla&&vKey(it)?`فيلا ${vKey(it)}`:"",it.floor?`الدور ${flr(it.floor)}`:""].filter(Boolean).join(" · "),kind:qTypeName(it.type)}))}}
+const trkLv=(c,id)=>Math.max(0,Math.min(TRK.length,N((c.track||{})[id])));
+function trkSum(c){const T=trkItems(c);const its=T.its;const u=sum(its,x=>x.qty);if(!u)return null;
+  const lv=x=>trkLv(c,x.id);const mfg=sum(its,x=>x.qty*Math.min(lv(x),TRK_MFG))/(u*TRK_MFG),ins=sum(its,x=>x.qty*Math.max(0,lv(x)-TRK_MFG))/(u*(TRK.length-TRK_MFG));
+  const per=TRK.map((s,j)=>sum(its.filter(x=>lv(x)>j),x=>x.qty));
+  const groups={};its.forEach(x=>{const g=x.grp||"كل الفتحات";(groups[g]=groups[g]||[]).push(x)});
+  return{T,u,mfg,ins,per,mfgLeft:sum(its.filter(x=>lv(x)<TRK_MFG),x=>x.qty),insLeft:sum(its.filter(x=>lv(x)<TRK.length),x=>x.qty),
+    groups:Object.entries(groups).map(([g,l])=>{const uu=sum(l,x=>x.qty);return{g,n:uu,mfg:sum(l,x=>x.qty*Math.min(lv(x),TRK_MFG))/(uu*TRK_MFG),ins:sum(l,x=>x.qty*Math.max(0,lv(x)-TRK_MFG))/(uu*(TRK.length-TRK_MFG))}}),
+    any:its.some(x=>lv(x)>0)}}
+const pc=v=>Math.round(v*100);
+function trkCard(c,focus){const s=trkSum(c);const W_=S.canWrite;
+  if(!s)return `<div class="card"><h3>متابعة الفتحات</h3><p class="muted" style="margin:0">ما فيه فتحات للمتابعة. تطلع هنا من المقاسات النهائية، أو من عرض السعر المرتبط بالملف.</p></div>`;
+  const sel=S.trkSel&&S.trkSel.cid===c._id?S.trkSel.ids:new Set();const rem=!!S.trkRem;const its=s.T.its;
+  const shown=its.filter(x=>!rem||trkLv(c,x.id)<(focus==="inst"?TRK.length:TRK_MFG));
+  const grpList=s.groups.length>1?s.groups:[];
+  const bar=(l,v,sub)=>`<div class="trk-k"><div class="trk-kh"><b>${l}</b><span class="num">${pc(v)}%</span></div><div class="jp-prog"><i style="width:${pc(v)}%"></i></div><span class="small muted">${sub}</span></div>`;
+  const insDone=k=>s.per[k];
+  return `<div class="card trk"><h3><span>متابعة الفتحات <span class="small muted">من ${esc(s.T.src)} · <span class="num">${s.u}</span> فتحة</span></span>
+      <label class="small trk-rem"><input type="checkbox" data-trkrem="1" ${rem?"checked":""}> الباقي بس</label></h3>
+    <div class="trk-kpis">${bar("التصنيع",s.mfg,s.mfgLeft?`باقي <b class="num">${s.mfgLeft}</b> فتحة ما صارت جاهزة للتحميل`:"كل الفتحات جاهزة للتحميل ✓")}
+      ${bar("التركيب",s.ins,`حلق <span class="num">${insDone(3)}</span> · درف وزجاج <span class="num">${insDone(4)}</span> · تشطيب <span class="num">${insDone(5)}</span> · مسلّم <span class="num">${insDone(6)}</span> من <span class="num">${s.u}</span>`)}</div>
+    ${grpList.length?`<div class="trk-grp">${grpList.map(g=>`<button type="button" class="trk-g" data-act="trk-gsel" data-g="${esc(g.g)}" title="تحديد فتحات ${esc(g.g)}"><b>${esc(g.g)}</b><span class="small muted">تصنيع <span class="num">${pc(g.mfg)}%</span> · تركيب <span class="num">${pc(g.ins)}%</span></span></button>`).join("")}</div>`:""}
+    ${W_&&sel.size?`<div class="trk-bulk"><span><b class="num">${sel.size}</b> فتحة محددة · علّمها:</span>${TRK.map((t,j)=>`<button type="button" class="ghost small" data-act="trk-bulk" data-j="${j}">${t[1]}</button>`).join("")}<button type="button" class="ghost small" data-act="trk-bulk" data-j="-1" title="رجوع لبداية التصنيع">تصفير</button><button type="button" class="ghost small" data-act="trk-clear">إلغاء التحديد</button></div>`:""}
+    <div class="tablebox"><table class="trk-t"><thead><tr>${W_?`<th><input type="checkbox" data-trkall="1" aria-label="تحديد الكل" ${shown.length&&shown.every(x=>sel.has(x.id))?"checked":""}></th>`:""}<th>الفتحة</th><th>المقاس</th>${TRK.map((t,j)=>`<th class="trk-h ${j<TRK_MFG?"m":"i"}">${t[1]}</th>`).join("")}</tr>
+      <tr class="trk-sub"><th colspan="${W_?3:2}"></th><th colspan="${TRK_MFG}" class="m">التصنيع</th><th colspan="${TRK.length-TRK_MFG}" class="i">التركيب</th></tr></thead><tbody>
+      ${shown.map(x=>{const lv=trkLv(c,x.id);return `<tr class="${sel.has(x.id)?"selrow":""}">${W_?`<td><input type="checkbox" data-trksel="${esc(x.id)}" ${sel.has(x.id)?"checked":""} aria-label="تحديد ${esc(x.ref)}"></td>`:""}<td><b>${esc(x.ref||"—")}</b>${x.qty>1?` <span class="small muted">×<span class="num">${x.qty}</span></span>`:""}<div class="small muted">${esc([x.kind,x.grp].filter(Boolean).join(" · "))}</div></td><td class="num" dir="ltr">${x.w}×${x.h}</td>
+        ${TRK.map((t,j)=>`<td class="trk-c"><button type="button" class="trk-b ${lv>j?"on":""} ${j<TRK_MFG?"m":"i"}" ${W_?`data-act="trk-cell" data-id="${esc(x.id)}" data-j="${j}"`:"disabled"} aria-label="${esc(x.ref)}: ${t[1]}" aria-pressed="${lv>j}">${lv>j?"✓":""}</button></td>`).join("")}</tr>`}).join("")||`<tr><td colspan="${TRK.length+3}" class="muted">ما فيه فتحات باقية.</td></tr>`}
+    </tbody></table></div></div>`}
+async function trkSet(c,ids,j,mode){const tr={...(c.track||{})};ids.forEach(id=>{const cur=trkLv(c,id);tr[id]=mode==="cell"?(cur>j?j:j+1):mode==="reset"?0:Math.max(cur,j+1)});
+  const ok=await write(c._id,{track:tr,trackAt:new Date().toISOString()});if(!ok)return;const c2={...c,track:tr};const s=trkSum(c2);
+  if(s&&s.mfgLeft===0&&S.plan&&!(S.plan.loaded||{})[c._id]&&typeof plSave==="function"){await plSave(q=>{q.loaded={...(q.loaded||{}),[c._id]:today()}},"كل الفتحات جاهزة: تعلّم المشروع «تم التحميل»")}}
 /* ================= client journey: 5 stages from first contact to closing ================= */
 const JOURNEY=[
   {id:"sale",l:"البيع",d:"من أول تواصل حتى التعميد",steps:["info","pre","docs","contract"]},
@@ -4671,10 +4724,10 @@ function jDataDone(c,k){const f=c.files||{};switch(k){
   case "info":return !!(String(c.name||"").trim()&&String(c.phone||"").trim());
   case "pre":return (c.prelim||[]).length>0||!!c.quoteId;
   case "shop":return ((c.shop&&c.shop.items)||[]).length>0||(f.drawings||[]).length>0;
-  case "prod":return !!(S.plan&&S.plan.loaded&&S.plan.loaded[c._id]);
-  case "inst":return (c.installs||[]).length>0;
+  case "prod":{if(S.plan&&S.plan.loaded&&S.plan.loaded[c._id])return true;const t=trkSum(c);return !!(t&&t.mfgLeft===0)}
+  case "inst":{if((c.installs||[]).length)return true;const t=trkSum(c);return !!(t&&t.per[TRK_MFG]>0)}
   case "photos":return (f.photos||[]).length+(f.photosAfter||[]).length+(f.videos||[]).length>0;
-  case "handover":return !!(c.handover&&c.handover.done);
+  case "handover":{if(c.handover&&c.handover.done)return true;const t=trkSum(c);return !!(t&&t.insLeft===0)}
   case "pay":{const k2=calc(c);return k2.contract>0&&k2.remaining<=0}
   case "invoices":return (c.salesInvoices||[]).length>0;
   case "buy":return (c.purchases||[]).length>0;
@@ -4699,7 +4752,8 @@ function jStepBar(c){const k=S.tab;const pi=jPhaseOf(k);if(pi<0)return"";const P
   const flat=JOURNEY.flatMap(p=>p.steps);const after=flat.slice(flat.indexOf(k)+1).find(x=>jSt(c,x)==="todo");
   return `<div class="jbar st-${st}"><div class="jb-txt"><span class="jb-k">${P.l} · الخطوة <span class="num">${P.steps.indexOf(k)+1}</span> من <span class="num">${P.steps.length}</span></span><b>${esc(TAB_LABEL[k]||k)}</b><span class="jb-st">${st==="done"?"مكتملة":st==="mdone"?`علّمتها منجزة يدوياً · <span class="num">${esc((c.manDone||{})[k])}</span>`:st==="skip"?"لا تنطبق على هذا المشروع":esc(J_HINT[k]||"")}</span></div>
     <div class="jb-act">${W_?(st==="todo"?`<button type="button" class="ghost small jb-ok" data-act="j-done" data-k="${k}">✓ تمت الخطوة</button><button type="button" class="ghost small" data-act="j-skip" data-k="${k}">لا تنطبق</button>`:st==="mdone"?`<button type="button" class="ghost small" data-act="j-done" data-k="${k}">تراجع عن «تمت»</button>`:st==="skip"?`<button type="button" class="ghost small" data-act="j-skip" data-k="${k}">تنطبق على المشروع</button>`:""):""}${after?`<button type="button" class="${st==="todo"?"ghost":"primary"}" data-act="tab" data-tab="${after}">التالي: ${esc(TAB_LABEL[after]||after)} ←</button>`:J.all?`<span class="chip ok">اكتملت كل المراحل</span>`:""}</div></div>`}
-function tabProd(c){const ld=S.plan&&S.plan.loaded&&S.plan.loaded[c._id];const row=ld?null:plLine().find(x=>x.c._id===c._id);const LD=(S.plan&&S.plan.loadDate||{})[c._id];const W_=S.canWrite;
+function tabProd(c){return tabProd0(c)+trkCard(c,"prod")}
+function tabProd0(c){const ld=S.plan&&S.plan.loaded&&S.plan.loaded[c._id];const row=ld?null:plLine().find(x=>x.c._id===c._id);const LD=(S.plan&&S.plan.loadDate||{})[c._id];const W_=S.canWrite;
   if(ld)return `<div class="card"><h3>التصنيع</h3><p style="margin:0 0 10px">✓ تم التحميل بتاريخ <b class="num">${esc(ld)}</b>.</p><div class="toolbar" style="justify-content:flex-start">${W_?`<button class="ghost" data-act="pl-unload" data-id="${esc(c._id)}">رجّعه لخط الإنتاج</button>`:""}<button class="ghost" data-act="j-plan">فتح خط الإنتاج</button></div></div>`;
   if(!row)return `<div class="card"><h3>التصنيع</h3><p class="muted" style="margin:0 0 10px">المشروع مو في خط الإنتاج. يدخل تلقائياً بعد المقاسات النهائية، أو تضيفه من صفحة خط الإنتاج.</p><button class="primary" data-act="j-plan" data-add="1">فتح خط الإنتاج وإضافة المشروع</button></div>`;
   const tot=sum(row.ops,o=>o.T),rem=sum(row.ops,o=>o.R);const pct=tot?Math.round((tot-rem)/tot*100):0;
@@ -4747,7 +4801,7 @@ function homeCards(){
   <div class="pcards">${list.map(({c,i,late,due,k,J})=>`<button class="pcard ${late?"late":""}" data-act="open" data-id="${esc(c._id)}" data-tab="${J.next||"info"}">
     <span class="pc-top"><span class="avatar sm">${esc((String(c.name||"؟").trim().replace(/^(شركة|مؤسسة|د\.|م\.|المهندس|مهندس)\s+/,"").charAt(0))||"؟")}</span><span class="pc-id"><b>${esc(c.name||"")}</b><span class="small muted">${c.project?esc(c.project)+" · ":""}<span class="num">${esc(c.fileNo||"—")}</span></span></span><span class="pill ${STATUS_CLS[c.status]||""}">${esc(c.status||"")}</span></span>
     <span class="pc-stage">${J.all?"✓ اكتملت كل المراحل":`<b>${esc(JOURNEY[J.cur].l)}</b> · ${esc(TAB_LABEL[J.next]||"")}`}${late?` <span class="chip low">متأخر ${late.days} يوم</span>`:""}</span>
-    <span class="pc-ph" aria-hidden="true">${J.ph.map((p,pi)=>`<i class="${p.done?"d":pi===J.cur?"c":""}"></i>`).join("")}</span><span class="pc-foot"><span class="small muted">المرحلة <span class="num">${J.all?5:J.cur+1}</span> من <span class="num">5</span></span>${due>0?`<span class="small neg">مستحق ${money(due)}</span>`:k.remaining>0?`<span class="small muted">متبقي ${money(k.remaining)}</span>`:`<span class="small pos">مسدّد</span>`}</span></button>`).join("")||`<p class="muted">لا توجد مشاريع في هذا التصنيف.</p>`}</div></div>`;
+    ${(()=>{const t=trkSum(c);return t&&t.any?`<span class="small pc-trk">تصنيع <b class="num">${pc(t.mfg)}%</b> · تركيب <b class="num">${pc(t.ins)}%</b></span>`:""})()}<span class="pc-ph" aria-hidden="true">${J.ph.map((p,pi)=>`<i class="${p.done?"d":pi===J.cur?"c":""}"></i>`).join("")}</span><span class="pc-foot"><span class="small muted">المرحلة <span class="num">${J.all?5:J.cur+1}</span> من <span class="num">5</span></span>${due>0?`<span class="small neg">مستحق ${money(due)}</span>`:k.remaining>0?`<span class="small muted">متبقي ${money(k.remaining)}</span>`:`<span class="small pos">مسدّد</span>`}</span></button>`).join("")||`<p class="muted">لا توجد مشاريع في هذا التصنيف.</p>`}</div></div>`;
 }
 
 /* ---------- compare the worker's handwritten take-off (photo) with the program's take-off ---------- */
