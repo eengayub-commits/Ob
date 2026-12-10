@@ -592,7 +592,7 @@ function listView(){
 
 function clientView(c){
   S.tab=TAB_ALIAS[S.tab]||S.tab;if(!TABS.some(t=>t[0]===S.tab))S.tab="info";
-  {const ns=S.canWrite&&jAutoStatus(c);const key=c._id+":"+ns;if(ns&&S._autoSt!==key){S._autoSt=key;setTimeout(()=>write(c._id,{status:ns}).then(ok=>{if(ok)toast(`حالة الملف صارت «${ns}» حسب مرحلة المشروع`)}),0)}}
+  {const ns=S.canWrite&&jAutoStatus(c);const key=c._id+":"+ns;if(ns&&S._autoSt!==key){S._autoSt=key;setTimeout(()=>write(c._id,{status:ns,statusAuto:ns}).then(ok=>{if(ok)toast(`حالة الملف صارت «${ns}» حسب مرحلة المشروع`)}),0)}}
   const k=calc(c);
   const counts={contract:(c.files?.contract?.length||0),docs:(c.files?.quote?.length||0)+(c.files?.drawings?.length||0)+(c.files?.other?.length||0),pay:(c.payments||[]).length,inst:(c.installs||[]).length,pre:(c.prelim||[]).length,meas:(c.alu||[]).length,glassm:(c.glass||[]).length,invoices:(c.salesInvoices||[]).length,photos:(c.files?.photos||[]).length+(c.files?.photosAfter||[]).length+(c.files?.videos||[]).length,shop:((c.shop&&c.shop.items)||[]).length,buy:(c.purchases||[]).length};
   const body={prod:tabProd,info:tabInfo,docs:tabDocs,colors:tabColors,pay:tabPay,inst:tabInst,meas:tabMeas,calc:tabCalc,cut:tabCut,handover:tabHandover,invoices:tabInvoices,shop:tabShop,photos:tabPhotos,buy:tabBuy,aorder:tabAOrder,gorder:tabGlassAll,pre:tabPre,glassm:tabGlassAll,contract:tabContract,acc:tabAcc}[S.tab]||tabInfo;
@@ -1076,7 +1076,7 @@ async function planAct(a,el){const id=el.dataset.id;const p=S.plan;
     S.plPick={};S.plAddOpen=false;toast(`أُضيف «${clientTitle(c)}» لخط الإنتاج${entry.src==="manual"?" بكميات تقديرية، عدّلها من خانة «الإجمالي»":entry.src==="pre"?" بكميات تقديرية من المقاسات الأولية":entry.src==="quote"?" بكميات تقديرية من عرض السعر":""}`,{kind:"ok"});render();return}
   if(a==="pl-rmline"){const cid=el.dataset.id;if(S.confirm!=="plrm:"+cid){S.confirm="plrm:"+cid;render();return}S.confirm=null;await plSave(q=>{const o={...(q.lineAdd||{})};delete o[cid];q.lineAdd=o;q.lineHide={...(q.lineHide||{}),[cid]:today()}},"أُزيل المشروع من خط الإنتاج. تقدر ترجّعه من «إضافة مشروع»");return}
   if(a==="pl-loaded"){const cid=el.dataset.id;if(S.confirm!=="plld:"+cid){S.confirm="plld:"+cid;render();return}S.confirm=null;const c=plClient(cid);
-    await plSave(q=>{q.loaded={...(q.loaded||{}),[cid]:S.plDate||today()}});
+    await plSave(q=>{q.loaded={...(q.loaded||{}),[cid]:S.plDate||today()};q.loadedAuto={...(q.loadedAuto||{}),[cid]:false}});
     toast(`«${c?clientTitle(c):""}» تم تحميله واختفى من خط الإنتاج`,{kind:"ok",...(c&&S.canWrite&&!["قيد التركيب","مكتمل"].includes(c.status)?{action:{label:"تغيير حالة الملف إلى «قيد التركيب»",fn:()=>write(cid,{status:"قيد التركيب"}).then(()=>toast("تغيّرت حالة الملف إلى «قيد التركيب»"))}}:{})});return}
   if(a==="pl-unload"){const cid=el.dataset.id;await plSave(q=>{const o={...(q.loaded||{})};delete o[cid];q.loaded=o},"رجع المشروع لخط الإنتاج");return}
   if(a==="pl-fillrem"){S.plNew.qty=el.dataset.n;render();return}
@@ -4710,7 +4710,9 @@ function trkCard(c,focus){const s=trkSum(c);const W_=S.canWrite;
     </tbody></table></div></div>`}
 async function trkSet(c,ids,j,mode){const tr={...(c.track||{})};ids.forEach(id=>{const cur=trkLv(c,id);tr[id]=mode==="cell"?(cur>j?j:j+1):mode==="reset"?0:Math.max(cur,j+1)});
   const ok=await write(c._id,{track:tr,trackAt:new Date().toISOString()});if(!ok)return;const c2={...c,track:tr};const s=trkSum(c2);
-  if(s&&s.mfgLeft===0&&S.plan&&!(S.plan.loaded||{})[c._id]&&typeof plSave==="function"){await plSave(q=>{q.loaded={...(q.loaded||{}),[c._id]:today()}},"كل الفتحات جاهزة: تعلّم المشروع «تم التحميل»")}}
+  if(!s||!S.plan)return;const ld=(S.plan.loaded||{})[c._id],la=(S.plan.loadedAuto||{})[c._id];
+  if(s.mfgLeft===0&&!ld)await plSave(q=>{q.loaded={...(q.loaded||{}),[c._id]:today()};q.loadedAuto={...(q.loadedAuto||{}),[c._id]:true}},"كل الفتحات جاهزة: تعلّم المشروع «تم التحميل»");
+  else if(s.mfgLeft>0&&ld&&la)await plSave(q=>{const o={...(q.loaded||{})};delete o[c._id];q.loaded=o;q.loadedAuto={...(q.loadedAuto||{}),[c._id]:false}},"رجع المشروع لخط الإنتاج لأن فيه فتحات ما صارت جاهزة")}
 /* ================= client journey: 5 stages from first contact to closing ================= */
 const JOURNEY=[
   {id:"sale",l:"البيع",d:"من أول تواصل حتى التعميد",steps:["info","pre","docs","contract"]},
@@ -4740,8 +4742,9 @@ const jPhaseOf=k=>JOURNEY.findIndex(p=>p.steps.includes(k));
 /* status follows the journey — only forward, never back over a manual choice */
 function jAutoStatus(c){if(c.status==="ملغي")return null;const J=jInfo(c);
   const inLine=!!(S.plan&&((S.plan.lineAdd||{})[c._id]||Object.values((S.plan.prodAdj||{})[c._id]||{}).some(v=>N(v)>0)));
-  const s=jDone(c,"handover")?"مكتمل":(c.installs||[]).length?"قيد التركيب":jDone(c,"prod")?"جاهز للتركيب":inLine?"تحت التصنيع":J.ph[0].done||c.quoteId||c.approvalDate?"تم التعميد":null;
-  if(!s)return null;const r=x=>STATUSES.indexOf(x);return r(s)>r(c.status||"عرض سعر")?s:null}
+  const tk=trkSum(c);const s=jDone(c,"handover")?"مكتمل":(c.installs||[]).some(i=>i.status==="تم")||(tk&&tk.per[TRK_MFG]>0)?"قيد التركيب":jDone(c,"prod")?"جاهز للتركيب":inLine?"تحت التصنيع":J.ph[0].done||c.quoteId||c.approvalDate?"تم التعميد":null;
+  const auto=c.statusAuto?c.statusAuto===c.status:!!(c.track&&Object.values(c.track).some(v=>N(v)>0));const t=s||(auto?"تم التعميد":null);if(!t||t===c.status)return null;
+  const r=x=>STATUSES.indexOf(x);return auto||r(t)>r(c.status||"عرض سعر")?t:null}
 function jNav(c,counts){const J=jInfo(c);const sp=Math.max(0,jPhaseOf(S.tab));const P=J.ph[sp];
   const phases=J.ph.map((p,i)=>{const cls=p.done?"done":i===J.cur?"cur":"";const go=i===sp?S.tab:((S.lastTab||{})[p.id]||p.steps[p.st.indexOf("todo")]||p.steps[0]);
     return `<li class="jr-p ${cls} ${i===sp?"sel":""}"><button type="button" data-act="tab" data-tab="${go}" aria-current="${i===sp?"step":"false"}"><span class="jr-dot">${p.done?"✓":i+1}</span><span class="jr-pt"><b>${p.l}</b><small>${p.done?"مكتملة":`<span class="num">${p.n}</span> من <span class="num">${p.steps.length}</span>`}</small></span></button></li>`}).join("");
