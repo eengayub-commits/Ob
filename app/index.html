@@ -213,7 +213,7 @@ tr.editing td{background:var(--accent-soft)}tr.editing input,tr.editing select{p
 .jr-s.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .jr-ic{width:20px;height:20px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:.72rem;font-weight:700;background:var(--surface-2);color:var(--muted)}
 .jr-s.st-done .jr-ic{background:var(--ok-soft);color:var(--ok)}.jr-s.on .jr-ic{background:rgba(255,255,255,.22);color:#fff}
-.jr-s.st-skip{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.jr-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}.jr-sh .jr-pd{margin:0}.jr-pb{font:inherit;font-size:.8rem;padding:4px 12px;min-height:0;border-radius:999px;border:1px solid var(--ok);background:var(--surface);color:var(--ok);cursor:pointer}.jr-pb:hover{background:var(--ok-soft)}.jb-ok{color:var(--ok);border-color:var(--ok)}.jr-s.st-mdone .jr-ic{background:var(--surface);color:var(--ok);outline:1.5px dashed var(--ok);outline-offset:-1.5px}.jr-s.on.st-mdone .jr-ic{background:transparent;color:#fff;outline-color:#fff}.jbar.st-mdone{border-inline-start-color:var(--ok);border-inline-start-style:dashed}.jbar.st-mdone .jb-st{color:var(--ok)}.jr-s.st-skip{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
 .jr-cnt{font-size:.72rem;padding:1px 7px;border-radius:999px;background:var(--surface-2);color:var(--muted)}.jr-s.on .jr-cnt{background:rgba(255,255,255,.2);color:#fff}
 .jbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;margin:0 0 14px;border-radius:12px;background:var(--surface);border:1px solid var(--line);border-inline-start:4px solid var(--accent)}
 .jbar.st-done{border-inline-start-color:var(--ok)}.jbar.st-skip{border-inline-start-color:var(--line)}
@@ -3329,7 +3329,12 @@ async function act(el){
   if(a==="buy-dupok"&&c){await mutateList("purchases",l=>l.map(r=>r.id===el.dataset.id?{...r,dupOk:true}:r));toast("تم. لن تظهر علامة التكرار على هذه الفاتورة");return}
   if(a==="buy-cat"){S.buyCat=el.dataset.v||"";render();return}
   if(a==="j-plan"){S.id=null;S.section="plan";if(el.dataset.add)S.plAddOpen=true;try{history.replaceState(null,"","#plan")}catch(e){}render();window.scrollTo(0,0);return}
-  if(a==="j-skip"&&c){const k=el.dataset.k;const sk={...(c.skip||{})};if(sk[k])delete sk[k];else sk[k]=true;await write(c._id,{skip:sk});return}
+  if(a==="j-skip"&&c){const k=el.dataset.k;const on=!(c.skip||{})[k];await write(c._id,{skip:{...(c.skip||{}),[k]:on},jLog:[...(c.jLog||[]),{at:new Date().toISOString(),k,act:on?"لا تنطبق":"تنطبق"}].slice(-100)});return}
+  if(a==="j-done"&&c){const k=el.dataset.k;const on=!(c.manDone||{})[k];await write(c._id,{manDone:{...(c.manDone||{}),[k]:on?today():false},jLog:[...(c.jLog||[]),{at:new Date().toISOString(),k,act:on?"تمت يدوياً":"تراجع عن تمت"}].slice(-100)});toast(on?"تعلّمت الخطوة منجزة":"رجعت الخطوة غير منجزة");return}
+  if((a==="j-phase"||a==="j-phase-undo")&&c){const P=JOURNEY.find(p=>p.id===el.dataset.p);if(!P)return;const md={...(c.manDone||{})};
+    if(a==="j-phase"){const ks=P.steps.filter(k=>jSt(c,k)==="todo");if(!ks.length)return;if(!confirm(`تعليم ${ks.length} خطوة كمنجزة في مرحلة ${P.l}؟\n${ks.map(k=>"• "+(TAB_LABEL[k]||k)).join("\n")}`))return;ks.forEach(k=>md[k]=today());
+      await write(c._id,{manDone:md,jLog:[...(c.jLog||[]),{at:new Date().toISOString(),phase:P.id,act:"المرحلة منجزة",steps:ks}].slice(-100)});const ni=JOURNEY.indexOf(P)+1;if(ni<JOURNEY.length){const N2=JOURNEY[ni];S.tab=N2.steps.find(k=>jSt(c,k)==="todo")||N2.steps[0]}render();toast(`مرحلة ${P.l} صارت منجزة`);return}
+    const ks=P.steps.filter(k=>md[k]);ks.forEach(k=>md[k]=false);await write(c._id,{manDone:md,jLog:[...(c.jLog||[]),{at:new Date().toISOString(),phase:P.id,act:"تراجع عن إنجاز المرحلة",steps:ks}].slice(-100)});toast(`رجعت ${ks.length} خطوة غير منجزة`);return}
   if(a==="sec"){S.section=el.dataset.sec;try{history.replaceState(null,"",S.section==="quotes"?"#quotes":S.section==="plan"?"#plan":location.pathname)}catch(e){}render();return}
   if(a==="codes-pdf"){codesPdf();return}
   if(a==="q-new"){if(!db)return;const ref=db.collection("quotes").doc();const q=newQuote();try{await ref.set(q);S.everWrote=true}catch(e){handleWriteErr(e);return}S.section="quotes";S.quotes=[...S.quotes,{...q,_id:ref.id}];openQuote(ref.id);toast("أُنشئ العرض "+q.no);return}
@@ -4651,7 +4656,8 @@ const JOURNEY=[
   {id:"site",l:"التركيب",d:"التركيب والتسليم",steps:["inst","photos","handover"]},
   {id:"close",l:"الإغلاق",d:"التحصيل والفواتير والأرباح",steps:["pay","invoices","buy"]}];
 const J_HINT={info:"أكمل اسم العميل وجواله",pre:"أدخل المقاسات الأولية من الموقع",docs:"جهّز عرض السعر وأرسله",contract:"ارفع العقد واعتمد الألوان",meas:"أدخل المقاسات النهائية واعتمدها",shop:"جهّز المخططات التنفيذية",calc:"راجع حساب الكميات",aorder:"اطلب الألمنيوم والدهان",glassm:"أدخل مقاسات الزجاج واطلبه",acc:"اطلب الإكسسوارات",cut:"اطبع Cutting List",prod:"تابع خط الإنتاج حتى التحميل",inst:"حدّد موعد التركيب",photos:"ارفع صور الموقع والتركيب",handover:"وقّع محضر التسليم",pay:"حصّل الدفعات المتبقية",invoices:"أصدر فاتورة المبيعات",buy:"سجّل المشتريات لحساب الربح"};
-function jDone(c,k){const f=c.files||{};switch(k){
+function jDone(c,k){return jDataDone(c,k)||!!(c.manDone||{})[k]}
+function jDataDone(c,k){const f=c.files||{};switch(k){
   case "info":return !!(String(c.name||"").trim()&&String(c.phone||"").trim());
   case "pre":return (c.prelim||[]).length>0||!!c.quoteId;
   case "shop":return ((c.shop&&c.shop.items)||[]).length>0||(f.drawings||[]).length>0;
@@ -4663,7 +4669,7 @@ function jDone(c,k){const f=c.files||{};switch(k){
   case "invoices":return (c.salesInvoices||[]).length>0;
   case "buy":return (c.purchases||[]).length>0;
   default:return stageDone(c,k)}}
-const jSt=(c,k)=>jDone(c,k)?"done":(c.skip||{})[k]?"skip":"todo";
+const jSt=(c,k)=>jDataDone(c,k)?"done":(c.manDone||{})[k]?"mdone":(c.skip||{})[k]?"skip":"todo";
 function jInfo(c){const ph=JOURNEY.map(p=>{const st=p.steps.map(k=>jSt(c,k));const n=st.filter(x=>x!=="todo").length;return{...p,st,n,done:n===p.steps.length}});
   const cur=ph.findIndex(p=>!p.done);let next=null;if(cur>=0){const p=ph[cur];next=p.steps[p.st.indexOf("todo")]}
   return{ph,cur,next,all:cur<0}}
@@ -4676,13 +4682,13 @@ function jAutoStatus(c){if(c.status==="ملغي")return null;const J=jInfo(c);
 function jNav(c,counts){const J=jInfo(c);const sp=Math.max(0,jPhaseOf(S.tab));const P=J.ph[sp];
   const phases=J.ph.map((p,i)=>{const cls=p.done?"done":i===J.cur?"cur":"";const go=i===sp?S.tab:((S.lastTab||{})[p.id]||p.steps[p.st.indexOf("todo")]||p.steps[0]);
     return `<li class="jr-p ${cls} ${i===sp?"sel":""}"><button type="button" data-act="tab" data-tab="${go}" aria-current="${i===sp?"step":"false"}"><span class="jr-dot">${p.done?"✓":i+1}</span><span class="jr-pt"><b>${p.l}</b><small>${p.done?"مكتملة":`<span class="num">${p.n}</span> من <span class="num">${p.steps.length}</span>`}</small></span></button></li>`}).join("");
-  const steps=P.steps.map((k,j)=>{const st=P.st[j];return `<button type="button" role="tab" class="jr-s ${S.tab===k?"on":""} st-${st}" aria-selected="${S.tab===k}" data-act="tab" data-tab="${k}"><span class="jr-ic">${st==="done"?"✓":st==="skip"?"–":j+1}</span>${esc(TAB_LABEL[k]||k)}${counts[k]?`<span class="jr-cnt num">${counts[k]}</span>`:""}</button>`}).join("");
+  const steps=P.steps.map((k,j)=>{const st=P.st[j];return `<button type="button" role="tab" class="jr-s ${S.tab===k?"on":""} st-${st}" aria-selected="${S.tab===k}" data-act="tab" data-tab="${k}"${st==="mdone"?` title="علّمتها منجزة يدوياً: ${esc((c.manDone||{})[k])}"`:""}><span class="jr-ic">${st==="done"||st==="mdone"?"✓":st==="skip"?"–":j+1}</span>${esc(TAB_LABEL[k]||k)}${counts[k]?`<span class="jr-cnt num">${counts[k]}</span>`:""}</button>`}).join("");
   return `<nav class="jr card" aria-label="مراحل المشروع"><ol class="jr-ph" style="--pct:${(J.all?100:Math.max(0,J.cur)/(JOURNEY.length-1)*100).toFixed(1)}%">${phases}</ol>
-    <div class="jr-sub"><span class="jr-pd">${esc(P.d)}</span><div class="jr-steps" role="tablist">${steps}</div></div></nav>`}
+    <div class="jr-sub"><div class="jr-sh"><span class="jr-pd">${esc(P.d)}</span>${S.canWrite?(!P.done?`<button type="button" class="jr-pb" data-act="j-phase" data-p="${P.id}">✓ المرحلة كلها منجزة</button>`:P.st.includes("mdone")?`<button type="button" class="jr-pb" data-act="j-phase-undo" data-p="${P.id}">تراجع عن إنجاز المرحلة</button>`:""):""}</div><div class="jr-steps" role="tablist">${steps}</div></div></nav>`}
 function jStepBar(c){const k=S.tab;const pi=jPhaseOf(k);if(pi<0)return"";const P=JOURNEY[pi];const st=jSt(c,k);const J=jInfo(c);const W_=S.canWrite;
   const flat=JOURNEY.flatMap(p=>p.steps);const after=flat.slice(flat.indexOf(k)+1).find(x=>jSt(c,x)==="todo");
-  return `<div class="jbar st-${st}"><div class="jb-txt"><span class="jb-k">${P.l} · الخطوة <span class="num">${P.steps.indexOf(k)+1}</span> من <span class="num">${P.steps.length}</span></span><b>${esc(TAB_LABEL[k]||k)}</b><span class="jb-st">${st==="done"?"مكتملة":st==="skip"?"لا تنطبق على هذا المشروع":esc(J_HINT[k]||"")}</span></div>
-    <div class="jb-act">${W_&&st!=="done"?`<button type="button" class="ghost small" data-act="j-skip" data-k="${k}">${st==="skip"?"تنطبق على المشروع":"لا تنطبق"}</button>`:""}${after?`<button type="button" class="${st==="todo"?"ghost":"primary"}" data-act="tab" data-tab="${after}">التالي: ${esc(TAB_LABEL[after]||after)} ←</button>`:J.all?`<span class="chip ok">اكتملت كل المراحل</span>`:""}</div></div>`}
+  return `<div class="jbar st-${st}"><div class="jb-txt"><span class="jb-k">${P.l} · الخطوة <span class="num">${P.steps.indexOf(k)+1}</span> من <span class="num">${P.steps.length}</span></span><b>${esc(TAB_LABEL[k]||k)}</b><span class="jb-st">${st==="done"?"مكتملة":st==="mdone"?`علّمتها منجزة يدوياً · <span class="num">${esc((c.manDone||{})[k])}</span>`:st==="skip"?"لا تنطبق على هذا المشروع":esc(J_HINT[k]||"")}</span></div>
+    <div class="jb-act">${W_?(st==="todo"?`<button type="button" class="ghost small jb-ok" data-act="j-done" data-k="${k}">✓ تمت الخطوة</button><button type="button" class="ghost small" data-act="j-skip" data-k="${k}">لا تنطبق</button>`:st==="mdone"?`<button type="button" class="ghost small" data-act="j-done" data-k="${k}">تراجع عن «تمت»</button>`:st==="skip"?`<button type="button" class="ghost small" data-act="j-skip" data-k="${k}">تنطبق على المشروع</button>`:""):""}${after?`<button type="button" class="${st==="todo"?"ghost":"primary"}" data-act="tab" data-tab="${after}">التالي: ${esc(TAB_LABEL[after]||after)} ←</button>`:J.all?`<span class="chip ok">اكتملت كل المراحل</span>`:""}</div></div>`}
 function tabProd(c){const ld=S.plan&&S.plan.loaded&&S.plan.loaded[c._id];const row=ld?null:plLine().find(x=>x.c._id===c._id);const LD=(S.plan&&S.plan.loadDate||{})[c._id];const W_=S.canWrite;
   if(ld)return `<div class="card"><h3>التصنيع</h3><p style="margin:0 0 10px">✓ تم التحميل بتاريخ <b class="num">${esc(ld)}</b>.</p><div class="toolbar" style="justify-content:flex-start">${W_?`<button class="ghost" data-act="pl-unload" data-id="${esc(c._id)}">رجّعه لخط الإنتاج</button>`:""}<button class="ghost" data-act="j-plan">فتح خط الإنتاج</button></div></div>`;
   if(!row)return `<div class="card"><h3>التصنيع</h3><p class="muted" style="margin:0 0 10px">المشروع مو في خط الإنتاج. يدخل تلقائياً بعد المقاسات النهائية، أو تضيفه من صفحة خط الإنتاج.</p><button class="primary" data-act="j-plan" data-add="1">فتح خط الإنتاج وإضافة المشروع</button></div>`;
