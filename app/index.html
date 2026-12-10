@@ -4679,7 +4679,9 @@ const TRK=[["cut","قص"],["asm","تجميع"],["ready","جاهز للتحميل
 const TRK_MFG=3;
 function trkItems(c){const fin=(c.alu||[]).filter(r=>N(r.w)>0&&N(r.h)>0);
   if(fin.length)return{src:"المقاسات النهائية",its:fin.map(r=>({id:r.id,ref:r.ref||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,grp:[r.villa?`فيلا ${r.villa}`:"",r.floor?`الدور ${flr(r.floor)}`:""].filter(Boolean).join(" · "),kind:(recipeById(r.recipe)||{}).name||r.type||""}))};
-  const q=plQuoteOf(c);if(!q)return{src:"",its:[]};
+  const q=plQuoteOf(c);
+  if(!q){const pre=(c.prelim||[]).filter(r=>N(r.w)>0&&N(r.h)>0&&r.type!=="other");if(!pre.length)return{src:"",its:[]};
+    return{src:"المقاسات الأولية",its:pre.map(r=>({id:r.id,ref:r.ref||"",w:N(r.w),h:N(r.h),qty:N(r.qty)||1,grp:[r.villa?`فيلا ${r.villa}`:"",r.floor?`الدور ${flr(r.floor)}`:""].filter(Boolean).join(" · "),kind:qTypeName(r.type)||"",note:r.note||""}))}}
   return{src:`عرض السعر ${q.no||""}`,its:(q.items||[]).filter(it=>it.type!=="other"&&KINDS[it.type]&&N(it.w)>0&&N(it.h)>0).map(it=>({id:it.id,ref:it.ref||"",w:N(it.w),h:N(it.h),qty:N(it.qty)||1,grp:[q.multiVilla&&vKey(it)?`فيلا ${vKey(it)}`:"",it.floor?`الدور ${flr(it.floor)}`:""].filter(Boolean).join(" · "),kind:qTypeName(it.type)}))}}
 const trkLv=(c,id)=>Math.max(0,Math.min(TRK.length,N((c.track||{})[id])));
 function trkSum(c){const T=trkItems(c);const its=T.its;const u=sum(its,x=>x.qty);if(!u)return null;
