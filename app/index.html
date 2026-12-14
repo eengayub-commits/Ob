@@ -537,6 +537,9 @@ function topbar(){
   </div></header>`;
 }
 
+/* projects: newest first, oldest always last (file number, then creation time) */
+const fileKey=c=>{const m=/(\d{4})\D+(\d+)\s*$/.exec(String(c.fileNo||""));return m?(+m[1])*1e6+(+m[2]):-1};
+const newerFirst=(a,b)=>(fileKey(b)-fileKey(a))||String(b.createdAt||b.approvalDate||"").localeCompare(String(a.createdAt||a.approvalDate||""))||String(b._id||"").localeCompare(String(a._id||""));
 function listView(){
   if(!db&&S.err==="nodb")return `<div class="card empty"><h2>تعذّر الاتصال بقاعدة البيانات</h2><p class="muted">افتح البرنامج من حسابك في Claude لتظهر ملفات العملاء.</p></div>`;
   if(S.err)return `<div class="card empty"><h2>تعذّر تحميل الملفات</h2><p class="muted">أعد فتح الصفحة بعد قليل.</p></div>`;
@@ -545,7 +548,7 @@ function listView(){
   const tot=active.reduce((t,c)=>{const k=calc(c);t.contract+=k.contract;t.paid+=k.paid;t.rem+=k.remaining;t.profit+=k.profit;t.cost+=k.cost;return t},{contract:0,paid:0,rem:0,profit:0,cost:0});
   const q=S.q.trim();
   const rows=all.filter(c=>(!S.status||c.status===S.status)&&(!q||[c.name,c.fileNo,c.phone,c.location,c.project].some(v=>String(v||"").includes(q))))
-    .sort((a,b)=>String(b.approvalDate||b.createdAt||"").localeCompare(String(a.approvalDate||a.createdAt||"")));
+    .sort(newerFirst);
   const installs=[];all.forEach(c=>(c.installs||[]).forEach(i=>{if(i.status!=="تم"&&i.date&&i.date>=today())installs.push({...i,c})}));
   installs.sort((a,b)=>(a.date+(a.time||"")).localeCompare(b.date+(b.time||"")));
 
@@ -4803,7 +4806,7 @@ function homeCards(){
   const live=info.filter(x=>!["مكتمل"].includes(x.c.status));const nLate=live.filter(x=>x.late).length,dueSum=sum(live,x=>Math.max(0,x.due));
   const F=[["active","النشطة",x=>x.c.status!=="مكتمل"],["late","المتأخرة",x=>!!x.late],["due","عليها دفعات",x=>x.due>0],...JOURNEY.map((p,pi)=>["ph:"+p.id,p.l,x=>x.c.status!=="مكتمل"&&x.J.cur===pi]),["مكتمل","المكتملة",x=>x.c.status==="مكتمل"||x.J.all]];
   const f=F.find(x=>x[0]===(S.pf||"active"))||F[0];
-  const list=info.filter(f[2]).sort((a,b)=>(b.late?1:0)-(a.late?1:0)||(b.late?b.late.days:0)-(a.late?a.late.days:0)||b.due-a.due);
+  const list=info.filter(f[2]).sort((a,b)=>newerFirst(a.c,b.c));
   return `<section class="kpi3"><div class="kpi"><span>مشاريع نشطة</span><b class="num">${live.length}</b></div><div class="kpi ${nLate?"bad":""}"><span>متأخرة</span><b class="num">${nLate}</b></div><div class="kpi ${dueSum>0?"warn":""}"><span>دفعات مستحقة</span><b>${M(dueSum)}</b></div></section>
   <div class="card"><div class="pc-head"><h3 style="margin:0">المشاريع</h3><div class="seg pf">${F.map(([id,l,fn])=>`<button class="${f[0]===id?"on":""}" data-act="pf" data-f="${esc(id)}">${l} <span class="num">${info.filter(fn).length}</span></button>`).join("")}</div></div>
   <div class="pcards">${list.map(({c,i,late,due,k,J})=>`<button class="pcard ${late?"late":""}" data-act="open" data-id="${esc(c._id)}" data-tab="${J.next||"info"}">
@@ -4922,7 +4925,7 @@ fromHash();
   S.err=null;
   const t=setTimeout(()=>{if(!S.loaded){S.slow=true;render()}},10000);
   db.collection("clients").onSnapshot(snap=>{
-    S.clients=snap.docs.map(d=>({...d.data(),_id:d.id}));
+    S.clients=snap.docs.map(d=>({...d.data(),_id:d.id})).sort(newerFirst);
     if(!snap.metadata.fromCache){S.loaded=true;S.slow=false;clearTimeout(t)}
     render();
   },err=>{clearTimeout(t);S.loaded=true;S.err=err.code||"error";render()});
