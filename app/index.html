@@ -2868,6 +2868,9 @@ function qTotals(q){const sub=r2(sum(q.items||[],it=>qLine(q,it).total));const d
 function qExpired(q){if(q.status==="معتمد"||q.status==="مرفوض")return false;const d=new Date(q.date+"T00:00:00");d.setDate(d.getDate()+N(q.validDays));return d<new Date(today()+"T00:00:00")}
 function qValidUntil(q){const d=new Date((q.date||today())+"T00:00:00");d.setDate(d.getDate()+N(q.validDays));return d.toISOString().slice(0,10)}
 function qStatus(q){return qExpired(q)?"منتهي":q.status||"مسودة"}
+/* label: an approved quote that created / updated a client file shows «تم الاعتماد والتحويل» in green */
+const qStLabel=q=>{const st=qStatus(q);return st==="معتمد"&&q.clientId?"تم الاعتماد والتحويل":st};
+const Q_ST_ORDER=["معتمد","مرسل للعميل","مسودة","مرفوض"];
 
 /* Arabic amount in words */
 const AW1=["","واحد","اثنان","ثلاثة","أربعة","خمسة","ستة","سبعة","ثمانية","تسعة","عشرة","أحد عشر","اثنا عشر","ثلاثة عشر","أربعة عشر","خمسة عشر","ستة عشر","سبعة عشر","ثمانية عشر","تسعة عشر"];
@@ -3131,7 +3134,7 @@ function quotesListView(){
   const qq=S.qq.trim();const rows=Qs.filter(q=>(!S.qstatus||qStatus(q)===S.qstatus)&&(!qq||[q.no,q.origNo,q.client?.name,q.client?.attn,q.client?.nameEn,q.client?.phone,q.client?.project,q.client?.location].some(v=>String(v||"").includes(qq)))).sort((a,b)=>String(b.date+b.no).localeCompare(String(a.date+a.no)));
   const table=!Qs.length?`<div class="card empty"><h2>لا توجد عروض أسعار بعد</h2><p class="muted" style="max-width:54ch">جهّز عرض السعر هنا بالبنود والمقاسات والمواصفات، ونزّله PDF بتصميم احترافي. إذا عمّده العميل، اضغط «تعميد» ويتحوّل لملف عميل كامل بكل بياناته.</p>${S.canWrite?`<button class="primary" data-act="q-new">+ أول عرض سعر</button>`:""}</div>`:
   `<div class="tablebox"><table><thead><tr><th>رقم العرض</th><th>التاريخ</th><th>العميل</th><th>المشروع / الموقع</th><th>الإجمالي شامل الضريبة</th><th>صالح حتى</th><th>الحالة</th></tr></thead><tbody>
-  ${rows.map(q=>{const st=qStatus(q);return `<tr class="click" data-act="q-open" data-id="${esc(q._id)}" tabindex="0"><td class="fileno num">${esc(q.no)}${q.rev?`-R${q.rev}`:""}</td><td class="num">${esc(q.date)}</td><td><b>${esc(q.client?.name||"بدون اسم")}</b></td><td>${esc([q.client?.project,q.client?.location].filter(Boolean).join(" - ")||"—")}</td><td>${M(tot(q))}</td><td class="num ${st==="منتهي"?"neg":""}">${qValidUntil(q)}</td><td><span class="pill ${Q_STATUS_CLS[st]||""}">${esc(st)}</span></td></tr>`}).join("")||`<tr><td colspan="7" class="muted">لا توجد نتائج مطابقة</td></tr>`}
+  ${rows.map(q=>{const st=qStatus(q);return `<tr class="click" data-act="q-open" data-id="${esc(q._id)}" tabindex="0"><td class="fileno num">${esc(q.no)}${q.rev?`-R${q.rev}`:""}</td><td class="num">${esc(q.date)}</td><td><b>${esc(q.client?.name||"بدون اسم")}</b></td><td>${esc([q.client?.project,q.client?.location].filter(Boolean).join(" - ")||"—")}</td><td>${M(tot(q))}</td><td class="num ${st==="منتهي"?"neg":""}">${qValidUntil(q)}</td><td><span class="pill ${Q_STATUS_CLS[st]||""}">${esc(qStLabel(q))}</span></td></tr>`}).join("")||`<tr><td colspan="7" class="muted">لا توجد نتائج مطابقة</td></tr>`}
   </tbody></table></div>`;
   return `${sectionNav()}${stats}<div class="toolbar">${S.canWrite?`<button data-act="q-new">+ عرض من ورقة مقاسات المندوب</button>`:""}<button data-act="codes-pdf" ${S.pdfBusy?"disabled":""}>${S.pdfBusy?"جارٍ التجهيز…":"تنزيل جدول الرموز PDF"}</button><input id="qq" type="search" placeholder="ابحث برقم العرض أو اسم العميل أو المشروع" value="${esc(S.qq)}" aria-label="بحث"><select id="qstatusFilter" aria-label="الحالة"><option value="">كل الحالات</option>${[...Q_STATUS,"منتهي"].map(x=>`<option ${x===S.qstatus?"selected":""}>${x}</option>`).join("")}</select></div>${table}`;
 }
@@ -3145,7 +3148,7 @@ function quoteEditor(){
   const pay=(q.payTerms||[]);const pctSum=sum(pay,p=>N(p.pct));
   return `<section class="head"><div><div class="fileno">عرض سعر رقم <span class="num">${esc(q.no)}${q.rev?`-R${q.rev}`:""}</span></div><h2>${esc(q.client?.name||"عرض سعر جديد")}</h2>
       <div class="small muted">${q.client?.name?esc(qSalute(q))+" · ":""}${esc([q.client?.project,q.client?.location].filter(Boolean).join(" · "))} ${S.qDirty?`<span class="pill">جارٍ الحفظ…</span>`:`<span class="small ok-badge">محفوظ</span>`}</div></div>
-      <div class="toolbar"><span class="pill ${Q_STATUS_CLS[st]||""}">${esc(st)}</span>${W_?qSel("status",Object.fromEntries(Q_STATUS.filter(x=>x!=="معتمد").map(x=>[x,x])),"140px"):""}</div></section>
+      <div class="toolbar"><span class="pill ${Q_STATUS_CLS[st]||""}">${esc(qStLabel(q))}</span>${S.canWrite?`<select id="qf-status" data-q="status" style="min-width:150px;${q.status==="معتمد"?"color:var(--ok);border-color:var(--ok);background:var(--ok-soft);font-weight:700":""}" aria-label="حالة العرض">${Q_ST_ORDER.map(x=>`<option value="${x}" ${x===(q.status||"مسودة")?"selected":""}>${x==="معتمد"&&q.clientId?"تم الاعتماد والتحويل":x}</option>`).join("")}</select>`:""}</div></section>
     ${locked?`<div class="note" style="background:var(--ok-soft);color:var(--ok)">تم تعميد هذا العرض${linkedClient?` وإنشاء ملف العميل رقم ${esc(linkedClient.fileNo||"")}`:""}. العرض مقفل للتعديل؛ لإجراء تعديل أنشئ مراجعة جديدة.</div>`:""}
     ${qSteps(q)}${S.qxfer&&qXferClient(q)?qXferCard(q):""}
     <div class="toolbar qactions">
