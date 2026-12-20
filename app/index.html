@@ -887,7 +887,7 @@ async function plReadQuote(c,fid){const f=plQFiles(c).find(x=>x.id===fid)||plQFi
       const out=await readPage(pf,i+1,imgs.length,imgs[i],ctl.signal,"rows",()=>{});
       (out&&out.rows||[]).forEach(r=>{const w=Math.round(N(r.w_cm)*10),h=Math.round(N(r.h_cm)*10);const sp=splitRef(toLat(String(r.ref||"")).trim());const sized=w>0&&h>0;
         if(!sized&&!(N(r.unit_price)>0))return;
-        rows.push({id:uid(),ref:sp.ref,floor:sp.floor,type:sized?(KINDS[r.type]?r.type:"sliding2"):"other",sys:r.sys==="royal"||r.sys==="saraya"?r.sys:"",w:sized?w:0,h:sized?h:0,qty:Math.max(1,Math.round(N(r.qty)||1)),note:toLat(String(r.note||"")),...(N(r.unit_price)>0?{price:N(r.unit_price),pricing:sized?(["m2","unit","lump"].includes(r.price_basis)?r.price_basis:"m2"):"unit",ltotal:N(r.line_total)||0,ded:!!r.deducted}:{})})});
+        rows.push({id:uid(),ref:sp.ref,floor:sp.floor,type:sized?(KINDS[r.type]?r.type:"sliding2"):"other",sys:okSys(r.sys)?r.sys:"",w:sized?w:0,h:sized?h:0,qty:Math.max(1,Math.round(N(r.qty)||1)),note:toLat(String(r.note||"")),...(N(r.unit_price)>0?{price:N(r.unit_price),pricing:sized?(["m2","unit","lump"].includes(r.price_basis)?r.price_basis:"m2"):"unit",ltotal:N(r.line_total)||0,ded:!!r.deducted}:{})})});
       if(out&&out.quote&&out.quote.is_quote)Object.entries(out.quote).forEach(([k,v])=>{if(v!=null&&v!==""&&k!=="is_quote")qInfo[k]=typeof v==="string"?toLat(v).trim():v})}
     const sized=rows.filter(r=>r.w>0&&r.h>0);if(!sized.length)throw{code:"empty"};
     const cNow=S.clients.find(x=>x._id===cid)||c;
@@ -981,7 +981,7 @@ function plLevels(p){const lv={};const byKey={};
 function plGroups(c){const g={};(c.alu||[]).forEach(r=>{const rc=recipeById(r.recipe);const k=(rc&&rc.name)||r.type||"بنود";(g[k]=g[k]||{name:k,refs:[],qty:0});g[k].refs.push(r.ref);g[k].qty+=N(r.qty)||1});
   const add=(k,ref,q)=>{(g[k]=g[k]||{name:k,refs:[],qty:0});g[k].refs.push(ref);g[k].qty+=N(q)||1};
   if(!Object.keys(g).length)((c.shop&&c.shop.items)||[]).forEach(r=>add((KINDS[r.kind]||[r.kind])[0],r.ref,r.qty));
-  if(!Object.keys(g).length){const q=S.quotes.find(x=>x.clientId===c._id);((q&&q.items)||[]).filter(it=>it.type!=="other").forEach(it=>add(qTypeName(it.type)+(it.sys==="royal"?" رويال":it.sys==="saraya"?" سرايا":""),it.ref,it.qty))}
+  if(!Object.keys(g).length){const q=S.quotes.find(x=>x.clientId===c._id);((q&&q.items)||[]).filter(it=>it.type!=="other").forEach(it=>add(qTypeName(it.type)+(it.sys==="royal"?" رويال":it.sys==="gulf"?" جلف":it.sys==="saraya"?" سرايا":""),it.ref,it.qty))}
   return Object.values(g)}
 const plRefs=refs=>{const a=refs.filter(Boolean);return a.length>8?a.slice(0,8).join(", ")+"…":a.join(", ")};
 
@@ -1810,7 +1810,7 @@ PRINTED PRICE QUOTATION: the page may instead be a printed price quotation / pro
 Reply with ONLY this JSON:
 {"sheet_type":"aluminium","rows":[{"ref":"14-D3","w_cm":145.5,"h_cm":120,"qty":1,"group":"regular","type":"sliding2","sys":"","note":"","unclear":false,"alt":"","pending":false,"glass_type":"","thickness":"","unit_price":null,"price_basis":"","line_total":null,"area_m2":null,"deducted":false}],"stated_total":null,"stated_total_text":"","flags":[],"quote":null}
 type (aluminium sheets): best match from this list, using the item code or written description: ${KIND_LIST.map(([k,v])=>k+" = "+v[1]).join("; ")}; use "other" when unsure.
-sys: "royal" or "saraya" when the profile system is written for the row or for the whole sheet (رويال / Royal, سرايا / Saraya), or when the engineer's instructions say so; otherwise "".
+sys: "royal", "saraya" or "gulf" (جلف / Gulf) when the profile system is written for the row or for the whole sheet (رويال / Royal, سرايا / Saraya), or when the engineer's instructions say so; otherwise "".
 sheet_type: "glass" when the sheet is a GLASS cutting / order list (titles such as زجاج، Glass، سيكوريت، دبل، مقاسات الزجاج، or a glass supplier form listing pane sizes with glass type/thickness); otherwise "aluminium" (window/door opening sizes). For glass sheets fill glass_type (e.g. "دبل 24 مم سيكوريت", "SN-70T") and thickness when written on the line or in the header.`}
 function sampleErr(e){const c=e&&e.code;return({not_granted:"لم يُسمح لـ Claude بقراءة الكشف. اسمح له من نافذة الإذن ثم أعد المحاولة.",images_unavailable:"قراءة الصور غير متاحة في هذا العرض. افتح البرنامج داخل Claude.",image_rejected:"تعذّر قراءة الصورة. ارفعها بصيغة JPG أو PNG.",rate_limited:"طلبات كثيرة، انتظر دقيقة ثم أعد المحاولة.",cancelled:"أُوقفت القراءة.",invalid_json:"لم تُفهم نتيجة القراءة، أعد المحاولة.",session_expired:"انتهت الجلسة، أعد تحميل الصفحة."})[c]||"تعذّرت قراءة الكشف، أعد المحاولة.";}
 
@@ -1832,7 +1832,7 @@ async function runExtract(c){
       ex.msg=`جارٍ قراءة الصفحة ${i+1} من ${pages.length}… (قد تأخذ دقيقة)`;render();
       const out=await readPage(pf,i+1,pages.length,pages[i].b,ex.ctl.signal,"rows",st=>{ex.msg=st==="verify"?`مراجعة أرقام الصفحة ${i+1} من ${pages.length} والتأكد منها…`:`قراءة الصفحة ${i+1} من ${pages.length} بدقة عالية…`;render()});
       (out&&out.rows||[]).forEach(r=>{const w=Math.round(N(r.w_cm)*10),h=Math.round(N(r.h_cm)*10);
-        rows.push({id:uid(),ref:toLat(String(r.ref||"")).trim(),w,h,qty:Math.max(1,Math.round(N(r.qty)||1)),group:GROUPS[r.group]?r.group:"regular",note:toLat(String(r.note||"")),unclear:!!r.unclear,alt:toLat(String(r.alt||"")),pending:!!r.pending,page:i+1,gtype:toLat(String(r.glass_type||"")),thick:toLat(String(r.thickness||"")),type:KINDS[r.type]?r.type:"",sys:r.sys==="royal"||r.sys==="saraya"?r.sys:"",...(N(r.unit_price)>0?{price:N(r.unit_price),pricing:["m2","unit","lump"].includes(r.price_basis)?r.price_basis:"m2",ltotal:N(r.line_total)||0,area:N(r.area_m2)||0,ded:!!r.deducted}:{})})});
+        rows.push({id:uid(),ref:toLat(String(r.ref||"")).trim(),w,h,qty:Math.max(1,Math.round(N(r.qty)||1)),group:GROUPS[r.group]?r.group:"regular",note:toLat(String(r.note||"")),unclear:!!r.unclear,alt:toLat(String(r.alt||"")),pending:!!r.pending,page:i+1,gtype:toLat(String(r.glass_type||"")),thick:toLat(String(r.thickness||"")),type:KINDS[r.type]?r.type:"",sys:okSys(r.sys)?r.sys:"",...(N(r.unit_price)>0?{price:N(r.unit_price),pricing:["m2","unit","lump"].includes(r.price_basis)?r.price_basis:"m2",ltotal:N(r.line_total)||0,area:N(r.area_m2)||0,ded:!!r.deducted}:{})})});
       if(out&&out.quote&&out.quote.is_quote){const qn=out.quote;Object.entries(qn).forEach(([k,v])=>{if(v!=null&&v!==""&&k!=="is_quote")qInfo[k]=typeof v==="string"?toLat(v).trim():v})}
       if(out&&out.sheet_type)kinds.push(out.sheet_type==="glass"?"glass":"alu");
       (out&&out.flags||[]).forEach(t=>t&&flags.push(`ص${i+1}: ${t}`));
@@ -2550,6 +2550,7 @@ const ALU_MAKERS=[["الوبكو","ALUPCO"],["التيسير","AL-TAISEER"],["ب
 const SPEC_BY_GROUP={
   roy_slide:["قطاع شبابيك السحاب رويال مقاس 12 سم سماكة 2 مم، عبارة عن مجريين","Royal sliding window profile 12 cm, 2 mm thick, double track"],
   roy_slide_fix:["قطاع شبابيك السحاب رويال مع ثابت مقاس 12 سم سماكة 2 مم","Royal sliding windows with fixed panel, 12 cm, 2 mm thick"],
+  glf_slide:["قطاع شبابيك السحاب جلف مقاس 12 سم سماكة 1.8 مم","Gulf sliding window profile 12 cm, 1.8 mm thick"],
   sar_slide:["قطاع شبابيك السحاب سرايا مقاس 10 سم سماكة 1.5 مم","Saraya sliding window profile 10 cm, 1.5 mm thick"],
   sar_slide_fix:["قطاع شبابيك السحاب سرايا مع ثابت مقاس 10 سم سماكة 1.5 مم","Saraya sliding windows with fixed panel, 10 cm, 1.5 mm thick"],
   cw:["قطاع الكارتن وول (ترانزوم) SG-50 مقاس 9.5 × 5 سم، سماكة الأجناب 2.2 مم وسماكة القاعدة 3 مم","Curtain wall (transom) profile SG-50, 9.5 × 5 cm, side walls 2.2 mm, base 3 mm"],
@@ -2649,27 +2650,29 @@ const isCompanyName=n=>/^(شركة|مؤسسة|مجموعة|مكتب|مصنع|م�
 function qTitle(q){const c=q.client||{};return c.title||(isCompanyName(c.name)?"السادة":"الأستاذ")}
 function locFmt(v){v=String(v||"").trim();if(/^الرياض\s*-\s*حي$/.test(v))return "الرياض";return v}
 function qSalute(q){const n=String(q.client?.name||"").trim();return n?`عناية ${qTitle(q)}/ ${n}`:"—"}
-const PRICE_LABELS=[["sar_slide","سحاب سرايا 10 سم - سماكة 1.5 مم"],["sar_slide_fix","سحاب مع ثابت - سرايا"],["roy_slide","سحاب رويال 12 سم - سماكة 2 مم"],["roy_slide_fix","سحاب مع ثابت - رويال"],["cw","كارتن وول ثابت - قطاع ترانزوم 9.5 سم"],["st","استركشر (للمتر)"],["skylight","سكاي لايت ثابت كامل (للمتر)"],["pushout","درفة البوش اوت / شبابيك كارتن وول تفتح للخارج (للحبة)"],["awning","قلاب"],["awning_fix","قلاب مع ثابت"],["fixed","ثابت كامل"],["door","باب مفصلي (كل الأنواع)"],["casement","شباك مفصلي (درفة / درفتين، مع أو بدون ثابت)"],["balustrade","درابزين زجاج 12 مم شفاف"]];
+const PRICE_LABELS=[["sar_slide","سحاب سرايا 10 سم - سماكة 1.5 مم"],["sar_slide_fix","سحاب مع ثابت - سرايا"],["roy_slide","سحاب رويال 12 سم - سماكة 2 مم"],["roy_slide_fix","سحاب مع ثابت - رويال"],["glf_slide","سحاب جلف 12 سم - سماكة 1.8 مم"],["glf_slide_fix","سحاب مع ثابت - جلف"],["cw","كارتن وول ثابت - قطاع ترانزوم 9.5 سم"],["st","استركشر (للمتر)"],["skylight","سكاي لايت ثابت كامل (للمتر)"],["pushout","درفة البوش اوت / شبابيك كارتن وول تفتح للخارج (للحبة)"],["awning","قلاب"],["awning_fix","قلاب مع ثابت"],["fixed","ثابت كامل"],["door","باب مفصلي (كل الأنواع)"],["casement","شباك مفصلي (درفة / درفتين، مع أو بدون ثابت)"],["balustrade","درابزين زجاج 12 مم شفاف"]];
 const FLOORS={"":"—",B:"B قبو",G:"G أرضي",F:"F أول","2F":"2F ثاني","3F":"3F ثالث",R:"R ملحق"};
 const CODE_TABLE=[["S.R","سحاب رويال","Royal sliding"],["S.R+F UP","سحاب رويال مع ثابت علوي","Royal sliding with top fixed"],["S.R+F DO","سحاب رويال مع ثابت سفلي","Royal sliding with bottom fixed"],["S.S","سحاب سرايا","Saraya sliding"],["S.S+F UP","سحاب سرايا مع ثابت علوي","Saraya sliding with top fixed"],["S.S+F DO","سحاب سرايا مع ثابت سفلي","Saraya sliding with bottom fixed"],["G","قلاب","Top-hung"],["G+F","قلاب مع ثابت","Top-hung with fixed"],["F","ثابت كامل","Fixed"],["D","باب مفصلي","Hinged door"],["D+F","باب مفصلي مع ثابت","Hinged door with fixed"],["H","مفصلي","Casement"],["H+F","مفصلي مع ثابت","Casement with fixed"],["C","كارتن وول","Curtain wall"],["C+P","كارتن وول مع بوش اوت","Curtain wall with push-out"],["C+D","كارتن وول مع باب","Curtain wall with door"],["HAND","درابزين زجاج","Glass balustrade"]];
 const FLOOR_TABLE=[["B","القبو","Basement"],["G","الأرضي","Ground"],["F","الأول","First"],["S","الثاني","Second"],["T","الثالث","Third"],["R","الروف (السطح)","Roof"]];
-function typeCode(it,q){const o=KOPT(it.type);if(!KINDS[it.type])return"";const sy=(it.sys||defSys(q))==="royal"?"R":"S";
+function typeCode(it,q){const o=KOPT(it.type);if(!KINDS[it.type])return"";const sy=sysI(it.sys||defSys(q)).code;
   if(o.base==="sliding")return `S.${sy}`+(o.fix?`+F ${it.fixPos==="down"?"DO":"UP"}`:"");
   if(o.base==="awning")return o.pushout?"C+P":o.fix?"G+F":"G";if(o.sky)return"SKY";if(o.base==="fixed")return"F";if(o.base==="door")return o.fix?"D+F":"D";if(o.base==="casement")return o.fix?"H+F":"H";
   if(o.base==="cw"){const b=o.st?"ST":"C";return o.cw==="pushout"?b+"+P":o.cw==="fixed"?b:b+"+D"}if(o.base==="balustrade")return"HAND";return""}
 const CODE_PROMPT=`The sales representatives use these short CODES on their sheets (codes may appear alone or combined with a floor letter, e.g. "G-S.R+F UP" or "S.R+F UP / G"):
-Item codes: S.R = Royal sliding (type sliding2, sys "royal"); S.R+F UP = Royal sliding with TOP fixed panel (sliding2f, sys "royal", fixPos "up"); S.R+F DO = Royal sliding with BOTTOM fixed panel (sliding2f, sys "royal", fixPos "down"); S.S = Saraya sliding (sliding2, sys "saraya"); S.S+F UP = Saraya sliding with top fixed (sliding2f, sys "saraya", fixPos "up"); S.S+F DO = Saraya sliding with bottom fixed (sliding2f, sys "saraya", fixPos "down"); G = top-hung / قلاب (awning); G+F = top-hung with fixed (awningf); F = fully fixed window (fixed); D = hinged door (door1); D+F = hinged door with fixed panel (door1f); H = casement / مفصلي (casement1, or casement2 if two sashes are noted); H+F = casement with fixed (casement1f / casement2f); C = curtain wall (cw_fixed); C+P = curtain wall with push-out (cw_pushout; if it is a separate push-out window counted per piece use pushwin); C+D = curtain wall with door (cw_door); SKY / سكاي لايت / skylight = skylight (fully fixed roof glazing); STR / استركشر / ستركشر / structural glazing = st_fixed, with push-out st_pushout, with hinged door st_door, with swing door st_swing (use these only when the sheet says structural / استركشر, never for normal curtain wall); HAND = glass balustrade (balustrade). For sliding types with 3 or 4 sashes use sliding3/sliding4 (with "f" when fixed).
+Item codes: S.R = Royal sliding (type sliding2, sys "royal"); S.G = Gulf sliding / جلف (type sliding2, sys "gulf"); S.R+F UP = Royal sliding with TOP fixed panel (sliding2f, sys "royal", fixPos "up"); S.R+F DO = Royal sliding with BOTTOM fixed panel (sliding2f, sys "royal", fixPos "down"); S.S = Saraya sliding (sliding2, sys "saraya"); S.S+F UP = Saraya sliding with top fixed (sliding2f, sys "saraya", fixPos "up"); S.S+F DO = Saraya sliding with bottom fixed (sliding2f, sys "saraya", fixPos "down"); G = top-hung / قلاب (awning); G+F = top-hung with fixed (awningf); F = fully fixed window (fixed); D = hinged door (door1); D+F = hinged door with fixed panel (door1f); H = casement / مفصلي (casement1, or casement2 if two sashes are noted); H+F = casement with fixed (casement1f / casement2f); C = curtain wall (cw_fixed); C+P = curtain wall with push-out (cw_pushout; if it is a separate push-out window counted per piece use pushwin); C+D = curtain wall with door (cw_door); SKY / سكاي لايت / skylight = skylight (fully fixed roof glazing); STR / استركشر / ستركشر / structural glazing = st_fixed, with push-out st_pushout, with hinged door st_door, with swing door st_swing (use these only when the sheet says structural / استركشر, never for normal curtain wall); HAND = glass balustrade (balustrade). For sliding types with 3 or 4 sashes use sliding3/sliding4 (with "f" when fixed).
 Floor codes: B = basement (قبو), G = ground (أرضي), F = first (أول), S = second (ثاني), T = third (ثالث), R = roof (روف/سطح). Note: a lone "G" or "F" next to a size may be a floor OR an item code — decide from the column/position on the sheet.`;
 const FLOOR_EN={B:"Basement",G:"Ground",F:"First",S:"Second","2F":"Second",T:"Third","3F":"Third",R:"Roof"};
 const flr=v=>String(v||"").trim().toUpperCase();
-const SYS_OPTS={saraya:"سرايا 10 سم",royal:"رويال 12 سم"};
+const SYS_OPTS={saraya:"سرايا 10 سم",royal:"رويال 12 سم",gulf:"جلف 12 سم"};
+const SYS_INFO={saraya:{pg:"sar",code:"S",ar:"سرايا 10 سم",en:"Saraya 10 cm"},royal:{pg:"roy",code:"R",ar:"رويال 12 سم",en:"Royal 12 cm"},gulf:{pg:"glf",code:"G",ar:"جلف 12 سم",en:"Gulf 12 cm"}};
+const sysI=s=>SYS_INFO[s]||SYS_INFO.saraya;const okSys=s=>!!SYS_INFO[s];
 const PR=()=>({...DEFAULT_CFG.prices,...(S.cfg.prices||{})});
-function defSys(q){return /رويال|royal/i.test(String(q?.specs?.system||""))?"royal":"saraya"}
+function defSys(q){const t=String(q?.specs?.system||"");return /جلف|gulf/i.test(t)?"gulf":/رويال|royal/i.test(t)?"royal":"saraya"}
 /* items that share one price: same family (curtain wall types together, sliding by system and fixed panel, ...) */
-function priceGroup(type,sys){const o=KOPT(type);if(!KINDS[type])return type;if(o.base==="sliding")return(sys==="royal"?"roy":"sar")+"_slide"+(o.fix?"_fix":"");if(o.sky)return"skylight";if(o.pushout)return"pushout";if(o.base==="cw")return o.st?"st":"cw";if(o.base==="awning")return o.fix?"awning_fix":"awning";return o.base||type}
-const PRICE_GROUP_L={roy_slide:"سحاب رويال",roy_slide_fix:"سحاب رويال مع ثابت",sar_slide:"سحاب سرايا",sar_slide_fix:"سحاب سرايا مع ثابت",cw:"الكارتن وول",st:"الاستركشر",skylight:"السكاي لايت",pushout:"شبابيك البوش اوت",awning:"القلاب",awning_fix:"القلاب مع ثابت",fixed:"الثابت",door:"الأبواب",casement:"المفصلي",balustrade:"الدرابزين"};
+function priceGroup(type,sys){const o=KOPT(type);if(!KINDS[type])return type;if(o.base==="sliding")return sysI(sys).pg+"_slide"+(o.fix?"_fix":"");if(o.sky)return"skylight";if(o.pushout)return"pushout";if(o.base==="cw")return o.st?"st":"cw";if(o.base==="awning")return o.fix?"awning_fix":"awning";return o.base||type}
+const PRICE_GROUP_L={glf_slide:"سحاب جلف",glf_slide_fix:"سحاب جلف مع ثابت",roy_slide:"سحاب رويال",roy_slide_fix:"سحاب رويال مع ثابت",sar_slide:"سحاب سرايا",sar_slide_fix:"سحاب سرايا مع ثابت",cw:"الكارتن وول",st:"الاستركشر",skylight:"السكاي لايت",pushout:"شبابيك البوش اوت",awning:"القلاب",awning_fix:"القلاب مع ثابت",fixed:"الثابت",door:"الأبواب",casement:"المفصلي",balustrade:"الدرابزين"};
 function defPrice(type,sys){const p=PR(),o=KOPT(type);if(type==="other"||!KINDS[type])return 0;
-  if(o.base==="sliding"){const r=sys==="royal";return N(o.fix?(r?p.roy_slide_fix:p.sar_slide_fix):(r?p.roy_slide:p.sar_slide))}
+  if(o.base==="sliding"){if(sys==="gulf")return N(o.fix?(p.glf_slide_fix??p.roy_slide_fix):(p.glf_slide??p.roy_slide));const r=sys==="royal";return N(o.fix?(r?p.roy_slide_fix:p.sar_slide_fix):(r?p.roy_slide:p.sar_slide))}
   if(o.sky)return N(p.skylight??700);if(o.pushout)return N(p.pushout);if(o.base==="cw")return N(o.st?(p.st??p.cw):p.cw);if(o.base==="balustrade")return N(p.balustrade??400);if(o.base==="awning")return N(o.fix?p.awning_fix:p.awning);if(o.base==="fixed")return N(p.fixed);if(o.base==="door")return N(p.door);if(o.base==="casement")return N(p.casement);return 0}
 const defAddon=type=>isPushT(type)?N(PR().pushout):0;
 const qMinArea=q=>N(q.minArea)>0?N(q.minArea):1;
@@ -2715,7 +2718,7 @@ const qArFix=(d,w)=>{d=String(d||"");const parts=d.split(/\s+-\s+/);let a=parts[
 const qEnFix=(d,w)=>{d=String(d||"");const parts=d.split(/\s+-\s+/);let a=parts[0].replace(/\s*with\s+(a\s+)?fixed(\s+(top|bottom))?\s+panel/gi,"").trim();if(w)a+=" with fixed panel";return [a,...parts.slice(1)].join(" - ")};
 function qDescKind(it,q){const d=String(it.desc||"");if(!d.trim())return null;
   if(/كارتن|كرتن|curtain/i.test(d))return null;
-  if(/سحاب/.test(d)){const n=/4\s*درف|اربع/.test(d)?4:/3\s*درف|ثلاث/.test(d)?3:2;return{base:"sliding",type:qFixVar("sliding"+n,/مع\s*ثابت/.test(d)),sys:/رويال/.test(d)?"royal":/سرايا/.test(d)?"saraya":(it.sys||defSys(q))}}
+  if(/سحاب/.test(d)){const n=/4\s*درف|اربع/.test(d)?4:/3\s*درف|ثلاث/.test(d)?3:2;return{base:"sliding",type:qFixVar("sliding"+n,/مع\s*ثابت/.test(d)),sys:/جلف/.test(d)?"gulf":/رويال/.test(d)?"royal":/سرايا/.test(d)?"saraya":(it.sys||defSys(q))}}
   if(/قلاب/.test(d))return{base:"awning",type:/ثابت/.test(d)?"awningf":"awning"};
   if(/باب/.test(d)&&/مفصل/.test(d))return{base:"door",type:/ثابت/.test(d)?"door1f":"door1"};
   if(/مفصل/.test(d))return{base:"casement",type:(/درفتين/.test(d)?"casement2":"casement1")+(/ثابت/.test(d)?"f":"")};
@@ -2756,7 +2759,7 @@ function qSuggest(q){const out=[];const its=q.items||[];
   return out.filter(s=>{const d=dec[s.id];if(ok[s.id])return false;return !d||(d.sig!=="*"&&d.sig!==s.sig&&d.d!=="ok")}).sort((a,b)=>ord[a.cat]-ord[b.cat])}
 const qChecks=q=>qSuggest(q);
 /* ---------- prices of this quote: one price per type, change once → all items of that type ---------- */
-const PG_L={st:"استركشر",skylight:"سكاي لايت",roy_slide:"سحاب رويال",roy_slide_fix:"سحاب رويال مع ثابت",sar_slide:"سحاب سرايا",sar_slide_fix:"سحاب سرايا مع ثابت",cw:"كارتن وول",pushout:"شباك بوش أوت",awning:"قلاب",awning_fix:"قلاب مع ثابت",casement:"مفصلي",door:"باب مفصلي",fixed:"ثابت",balustrade:"درابزين"};
+const PG_L={glf_slide:"سحاب جلف",glf_slide_fix:"سحاب جلف مع ثابت",st:"استركشر",skylight:"سكاي لايت",roy_slide:"سحاب رويال",roy_slide_fix:"سحاب رويال مع ثابت",sar_slide:"سحاب سرايا",sar_slide_fix:"سحاب سرايا مع ثابت",cw:"كارتن وول",pushout:"شباك بوش أوت",awning:"قلاب",awning_fix:"قلاب مع ثابت",casement:"مفصلي",door:"باب مفصلي",fixed:"ثابت",balustrade:"درابزين"};
 function qPriceGroups(q){const g={};(q.items||[]).forEach((it,i)=>{if(it.type==="other"||it.pricing==="lump")return;const k=priceGroup(it.type,it.sys||defSys(q));(g[k]=g[k]||{k,label:PG_L[k]||qTypeName(it.type),its:[],rep:it}).its.push(i)});
   return Object.values(g).map(x=>{const cnt={};x.its.forEach(i=>{const it=q.items[i];if(it.exempt)return;const p=N(it.price);cnt[p]=(cnt[p]||0)+1});const e=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);x.price=e.length?+e[0][0]:N(q.items[x.its[0]].price);x.odd=x.its.filter(i=>N(q.items[i].price)!==x.price).length;return x})}
 function qBookFrom(q,src){const out={};const gs=qPriceGroups(q);
@@ -2982,9 +2985,9 @@ function qEnCard(){
 
 /* --- quotation PDF pages (A4 595x842), Arabic with English under every line --- */
 /* total area per family (curtain wall, Royal sliding, awnings, doors, casement, fixed ...) */
-const AREA_FAM=[["cw","واجهات الكارتن وول","Curtain wall façades"],["st","واجهات الاستركشر","Structural glazing façades"],["skylight","السكاي لايت","Skylights"],["roy","شبابيك السحاب الرويال","Royal sliding windows"],["sar","شبابيك السحاب السرايا","Saraya sliding windows"],["sdoor","أبواب السحاب","Sliding doors"],["awning","شبابيك القلابات","Top-hung windows"],["pushwin","شبابيك البوش اوت","Push-out windows"],["door","الأبواب المفصلية","Hinged doors"],["casement","شبابيك المفصلات","Casement windows"],["fixed","الشبابيك الثابتة","Fixed windows"],["balustrade","الدرابزين","Balustrades"]];
+const AREA_FAM=[["cw","واجهات الكارتن وول","Curtain wall façades"],["st","واجهات الاستركشر","Structural glazing façades"],["skylight","السكاي لايت","Skylights"],["roy","شبابيك السحاب الرويال","Royal sliding windows"],["glf","شبابيك السحاب الجلف","Gulf sliding windows"],["sar","شبابيك السحاب السرايا","Saraya sliding windows"],["sdoor","أبواب السحاب","Sliding doors"],["awning","شبابيك القلابات","Top-hung windows"],["pushwin","شبابيك البوش اوت","Push-out windows"],["door","الأبواب المفصلية","Hinged doors"],["casement","شبابيك المفصلات","Casement windows"],["fixed","الشبابيك الثابتة","Fixed windows"],["balustrade","الدرابزين","Balustrades"]];
 function qAreaFam(q){const m={};(q.items||[]).forEach(it=>{if(it.type==="other"||!KINDS[it.type])return;const o=KOPT(it.type);
-    const f=it.type==="slidingdoor"?"sdoor":o.base==="sliding"?((it.sys||defSys(q))==="royal"?"roy":"sar"):o.sky?"skylight":o.pushout?"pushwin":o.base==="cw"?(o.st?"st":"cw"):o.base;const L1=qLine(q,it);
+    const f=it.type==="slidingdoor"?"sdoor":o.base==="sliding"?sysI(it.sys||defSys(q)).pg:o.sky?"skylight":o.pushout?"pushwin":o.base==="cw"?(o.st?"st":"cw"):o.base;const L1=qLine(q,it);
     if(!m[f])m[f]={a:0,n:0};m[f].a+=L1.totalArea;m[f].n+=N(it.qty)||1});
   return AREA_FAM.filter(([k])=>m[k]&&m[k].a>0).map(([k,ar,en])=>({k,ar,en,a:m[k].a,n:m[k].n}))}
 function quoteSVGs(q,logo,stamp,sign){
@@ -3042,7 +3045,7 @@ function quoteSVGs(q,logo,stamp,sign){
     if(isWin&&N(it.w)&&N(it.h))s+=`<g>${elevation({...it,kind:it.type,hinge:it.hinge||"R"},x-C[1][2]+4,y+5,C[1][2]-8,rh-10,{mini:true})}</g>`;x-=C[1][2];
     if(q.multiVilla){s+=T(x-C[2][2]/2,cy,"V"+(vKey(it)||"—"),{size:9,anchor:"middle",weight:700,fill:QC.teal})+T(x-C[2][2]/2,cy+11,flr(it.floor)||"—",{size:8,anchor:"middle",weight:600})}
     else s+=T(x-C[2][2]/2,cy,flr(it.floor)||"—",{size:9,anchor:"middle",weight:700})+(FLOOR_EN[flr(it.floor)]?EN(x-C[2][2]/2,cy+10,FLOOR_EN[flr(it.floor)],{size:5.4,anchor:"middle"}):"");x-=C[2][2];
-    const sysAr=KOPT(it.type).base==="sliding"?((it.sys||defSys(q))==="royal"?" - رويال 12 سم":" - سرايا 10 سم"):"",sysEn=sysAr?((it.sys||defSys(q))==="royal"?" - Royal 12 cm":" - Saraya 10 cm"):"";
+    const sysAr=KOPT(it.type).base==="sliding"?" - "+sysI(it.sys||defSys(q)).ar:"",sysEn=sysAr?" - "+sysI(it.sys||defSys(q)).en:"";
     const pn=isPushT(it.type)?Math.max(1,Math.round(N(it.pushN)||1)):0;
     s+=T(x-5,cy,qTypeName(it.type).replace("مع فتحة بوش اوت",pn>1?`مع ${pn} فتحات بوش اوت`:"مع فتحة بوش اوت"),{size:9,anchor:"end",weight:700});let ly=cy+10.5;
     if(typeEn){s+=EN(x-5,ly,pn>1?typeEn.replace("push-out vent",`${pn} push-out vents`):typeEn,{size:7.6});ly+=11}
@@ -3257,7 +3260,7 @@ Precision is the top priority: read every number twice and never guess a digit s
 For every opening (window, door, facade, partition…) return:
 - ref: the code/number as written (e.g. "W1", "D2"). If none, use "#" + line number.
 - floor: the floor of the opening if written: "B" basement (بيزمنت/قبو), "G" ground (أرضي), "F" first (أول), "S" second (ثاني), "T" third (ثالث), "R" roof (روف/سطح/ملحق); "" if not written.
-- sys: "royal" or "saraya" for sliding windows if known from the code or text, else "".
+- sys: "royal", "saraya" or "gulf" (جلف) for sliding windows if known from the code or text, else "".
 - fixPos: "up" or "down" for sliding windows with a fixed panel (from F UP / F DO), else "".
 - cwGrid: for curtain-wall items only, the layout of the small sketch: rows from top to bottom separated by commas, one letter per column: F fixed, P push-out (Λ symbol), D door. Examples: fixed top + push-out middle + fixed bottom = "F,P,F"; two columns with the push-out only in the middle of column 2 = "FF,FP,FF". Leave empty when there is no sketch.
 - pushN: for cw_pushout only, the number of push-out vents: a CIRCLED number written next to the curtain-wall description (① = 1, ② = 2), or text such as "مع 4 بوش اوت", "C+P ×3", "عدد 2 بوش"; otherwise count the Λ symbols (apex at the top) in the small sketch (a crossed-out Λ does not count; a two-column sketch with a Λ in each column = 2). Default 1.
@@ -3304,7 +3307,7 @@ async function qSheetRead(){
     for(let i=0;i<pages.length;i++){st.msg=`جارٍ قراءة الصفحة ${i+1} من ${pages.length}… (قد تأخذ دقيقة)`;render();
       const out=await readPage(qSheetPrompt,i+1,pages.length,pages[i],st.ctl.signal,"items",sg=>{st.msg=sg==="verify"?`مراجعة أرقام الصفحة ${i+1} من ${pages.length} والتأكد منها…`:`قراءة الصفحة ${i+1} من ${pages.length} بدقة عالية…`;render()});
       (out&&out.items||[]).forEach(x=>{const type=Q_TYPES[x.type]?x.type:"sliding2";
-        items.push({id:uid(),ref:toLat(String(x.ref||"")).trim(),floor:flr(x.floor).slice(0,4),type,desc:String(x.desc||"")+(x.unclear?` (رقم غير واضح${x.alt?`، بديل: ${x.alt}`:""})`:""),w:Math.round(N(x.w_mm)),h:Math.round(N(x.h_mm)),qty:Math.max(1,Math.round(N(x.qty)||1)),pricing:type==="other"?"lump":KOPT(type).unit?"unit":"m2",sys:(x.sys==="royal"||x.sys==="saraya")?x.sys:defSys(q),fixPos:x.fixPos==="down"?"down":"up",price:defPrice(type,(x.sys==="royal"||x.sys==="saraya")?x.sys:defSys(q)),addon:defAddon(type),unclear:!!x.unclear,...(isPushT(type)&&N(x.pushN)>1?{pushN:String(Math.round(N(x.pushN)))}:{}),...(String(x.villa||"").trim()?{villa:toLat(String(x.villa)).trim()}:{}),...(KOPT(type).base==="cw"&&cwGrid({cwGrid:x.cwGrid})?{cwGrid:cwGrid({cwGrid:x.cwGrid}).join(",")}:{}),...(String(x.note||"").trim()?{note:String(x.note).trim()}:{})})});
+        items.push({id:uid(),ref:toLat(String(x.ref||"")).trim(),floor:flr(x.floor).slice(0,4),type,desc:String(x.desc||"")+(x.unclear?` (رقم غير واضح${x.alt?`، بديل: ${x.alt}`:""})`:""),w:Math.round(N(x.w_mm)),h:Math.round(N(x.h_mm)),qty:Math.max(1,Math.round(N(x.qty)||1)),pricing:type==="other"?"lump":KOPT(type).unit?"unit":"m2",sys:okSys(x.sys)?x.sys:defSys(q),fixPos:x.fixPos==="down"?"down":"up",price:defPrice(type,okSys(x.sys)?x.sys:defSys(q)),addon:defAddon(type),unclear:!!x.unclear,...(isPushT(type)&&N(x.pushN)>1?{pushN:String(Math.round(N(x.pushN)))}:{}),...(String(x.villa||"").trim()?{villa:toLat(String(x.villa)).trim()}:{}),...(KOPT(type).base==="cw"&&cwGrid({cwGrid:x.cwGrid})?{cwGrid:cwGrid({cwGrid:x.cwGrid}).join(",")}:{}),...(String(x.note||"").trim()?{note:String(x.note).trim()}:{})})});
       if(out&&out.client)for(const k of ["name","phone","project","location"])if(out.client[k]&&!client[k])client[k]=String(out.client[k]);
       if(out&&N(out.stated_total)>0)stated+=N(out.stated_total);
       (out&&out.flags||[]).forEach(t=>t&&flags.push(`ص${i+1}: ${t}`));}
@@ -4365,8 +4368,8 @@ function stageBar(c){return ""}
 const KIND_OPTS=sel=>KIND_LIST.map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${esc(v[0])}</option>`).join("")+`<option value="other" ${sel==="other"?"selected":""}>بند عام / أعمال أخرى</option>`;
 const splitRef=ref=>{const m=/^([BGFSTR])\s*[-–]\s*(.+)$/i.exec(String(ref||"").trim());return m?{floor:m[1].toUpperCase(),ref:m[2]}:{floor:"",ref:String(ref||"").trim()}};
 /* system (Royal / Saraya) decides the template: royal → the "roy-" twin of a "sar-" template when it exists */
-const sysFromText=t=>{t=String(t||"");return /رويال|royal/i.test(t)?"royal":/سرايا|saraya/i.test(t)?"saraya":""};
-function recipeIdFor(rid,sys){if(!rid)return rid;if(sys==="royal"&&/^sar-/.test(rid)&&recipeById(rid.replace(/^sar-/,"roy-")))return rid.replace(/^sar-/,"roy-");if(sys==="saraya"&&/^roy-/.test(rid)&&recipeById(rid.replace(/^roy-/,"sar-")))return rid.replace(/^roy-/,"sar-");return rid}
+const sysFromText=t=>{t=String(t||"");return /جلف|gulf/i.test(t)?"gulf":/رويال|royal/i.test(t)?"royal":/سرايا|saraya/i.test(t)?"saraya":""};
+function recipeIdFor(rid,sys){if(!rid)return rid;if((sys==="royal"||sys==="gulf")&&/^sar-/.test(rid)&&recipeById(rid.replace(/^sar-/,"roy-")))return rid.replace(/^sar-/,"roy-");if(sys==="saraya"&&/^roy-/.test(rid)&&recipeById(rid.replace(/^roy-/,"sar-")))return rid.replace(/^roy-/,"sar-");return rid}
 function clientSys(c){const q=S.quotes.find(x=>x._id===c.quoteId)||clientQuotes(c)[0];return sysFromText(q&&q.specs&&q.specs.system)||sysFromText(c.colors&&c.colors.alu&&c.colors.alu.system)||""}
 function userSys(c,key){const t=[c[key||"measNote"],...(((c[key==="measNotePre"?"measExtractPre":"measExtract"]||{}).chat)||[]).filter(m=>m.role==="user").map(m=>m.text)].filter(Boolean).join(" ");return /(كله|كلها|جميع|الكل|all).{0,20}(رويال|royal)|(رويال|royal).{0,20}(للكل|كلها|كله|جميع)/i.test(t)?"royal":/(كله|كلها|جميع|الكل|all).{0,20}(سرايا|saraya)|(سرايا|saraya).{0,20}(للكل|كلها|كله|جميع)/i.test(t)?"saraya":""}
 const recipeForType=(t,sys)=>{const rid=recipeIdFor(KINDS[t]&&KINDS[t][2],sys);const rc=recipeById(rid)||S.cfg.recipes[0]||{};return rc};
