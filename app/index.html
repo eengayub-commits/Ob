@@ -4215,7 +4215,8 @@ async function aluOrderXlsx(c){
     return{rows:R,merges};
   },`طلب-ألمنيوم-${c.fileNo||""}-${clientTitle(c)}.xlsx`);
 }
-function glassSpecLines(c,spec){const t=String((c.glassSpecEn||{})[spec]||"").trim()||(/^[\x20-\x7E]+$/.test(String(spec||""))?String(spec):"");if(!t)return null;const p=t.split(/\s*\+\s*|\n/).map(s=>s.trim().toUpperCase()).filter(Boolean);while(p.length<3)p.push("");return p.slice(0,3)}
+function glassSpecLines(c,spec){const t=String((c.glassSpecEn||{})[spec]||"").trim()||(/^[\x20-\x7E]+$/.test(String(spec||""))?String(spec):"");if(!t)return null;const p=t.replace(/\s*=\s*\d+(?:\.\d+)?\s*MM\s*$/i,"").split(/\s*\+\s*|\n/).map(s=>s.trim().toUpperCase()).filter(Boolean);while(p.length<3)p.push("");return p.slice(0,3)}
+function glassTotThk(c,spec){const t=String((c.glassSpecEn||{})[spec]||"")+" "+String(spec||"");const m=/=\s*(\d+(?:\.\d+)?)\s*mm/i.exec(t);if(m)return m[1];const r=(c.glass||[]).find(x=>glassSpec(x)===spec);const g=r&&glassThk(r);return g?String(g):""}
 async function glassOrderXlsx(c){
   const G=glassGroups(c);const keys=Object.keys(G);if(!keys.length){toast("لا يوجد زجاج للطلب. أدخل مقاسات الزجاج أو الألمنيوم أولاً");return}
   const miss=orderMissing(c,"glass").filter(m=>m.k!=="@co");if(miss.length){toast("أكمل المعلومات الناقصة للطلب أولاً: "+miss.map(m=>m.l).join("، "),{kind:"warn"});return}
@@ -4231,7 +4232,7 @@ async function glassOrderXlsx(c){
     let r=16;const totals=[];const L7=["A","B","C","D","E","F","G"];
     keys.forEach(k=>{const lines=glassSpecLines(c,k)||[k,"",""];
       R.push(xrow(r,"36.75",L7.map(L=>xc(L+r,31,L==="A"?"DESCRIPTION":""))));merges.push(`A${r}:G${r}`);r++;
-      lines.forEach(t=>{R.push(xrow(r,"33.75",L7.map(L=>xc(L+r,28,L==="A"?t:""))));merges.push(`A${r}:G${r}`);r++});
+      {const TT=glassTotThk(c,k);const r0=r;lines.forEach((t,j)=>{R.push(xrow(r,"33.75",L7.map(L=>xc(L+r,28,L==="A"?t:TT&&L==="F"&&j===0?`TOTAL THICKNESS = ${TT} MM`:""))));merges.push(TT?`A${r}:E${r}`:`A${r}:G${r}`);r++});if(TT)merges.push(`F${r0}:G${r-1}`)}
       R.push(xrow(r,"32.25",[xc("A"+r,12,"#"),xc("B"+r,32,"WIDTH "),xc("C"+r,32,"HEIGHT "),xc("D"+r,12,"Q"),xc("E"+r,12,"REF"),xc("F"+r,13,"T . SQM"),xc("G"+r,13,"")]));merges.push(`F${r}:G${r}`);r++;
       const f=r;G[k].forEach((x,n)=>{R.push(xrow(r,"33.75",[xc("A"+r,4,n+1,"n"),xc("B"+r,24,x.w,"n"),xc("C"+r,25,x.h,"n"),xc("D"+r,2,x.qty,"n"),xc("E"+r,4,x.ref),xc("F"+r,2,`MAX(B${r}*C${r}/1000000,${GMIN})*D${r}`,"f"),xc("G"+r,2,"")]));merges.push(`F${r}:G${r}`);r++});
       const l=r-1;R.push(xrow(r,"30",[...["A","B","C"].map(L=>xc(L+r,26,L==="A"?"TOTAL ":"")),xc("D"+r,1,`SUM(D${f}:D${l})`,"f"),xc("E"+r,26,""),xc("F"+r,1,`SUM(F${f}:F${l})`,"f"),xc("G"+r,1,"")]));merges.push(`A${r}:C${r}`,`F${r}:G${r}`);totals.push(r);r+=2});
@@ -4271,7 +4272,9 @@ function glassOrderSVGs(c,logo){
   keys.forEach(k=>{const lines=glassSpecLines(c,k)||[k,"",""];const rows=G[k];
     need(18*4+22+20*Math.min(rows.length,3));
     s+=`<rect x="${X1}" y="${y}" width="${W}" height="18" fill="${QC.soft}" stroke="${QC.ink}" stroke-width=".6"/>`+T(297,y+12.5,"DESCRIPTION",{size:8.5,anchor:"middle",weight:700});y+=18;
-    lines.filter(Boolean).forEach(t=>{s+=`<rect x="${X1}" y="${y}" width="${W}" height="17" fill="#fff" stroke="${QC.ink}" stroke-width=".6"/>`+T(297,y+12,t,{size:8.5,anchor:"middle",weight:700});y+=17});
+    {const TT=glassTotThk(c,k);const LN=lines.filter(Boolean);const BW=TT?130:0;const y0=y;
+     LN.forEach(t=>{s+=`<rect x="${X1}" y="${y}" width="${W-BW}" height="17" fill="#fff" stroke="${QC.ink}" stroke-width=".6"/>`+T(X1+(W-BW)/2,y+12,t,{size:8.5,anchor:"middle",weight:700});y+=17});
+     if(TT){const hh=Math.max(17,y-y0);s+=`<rect x="${X2-BW}" y="${y0}" width="${BW}" height="${hh}" fill="${QC.soft}" stroke="${QC.ink}" stroke-width=".9"/>`+T(X2-BW/2,y0+hh/2-2,"TOTAL THICKNESS",{size:8,anchor:"middle",weight:700})+T(X2-BW/2,y0+hh/2+12,`= ${TT} MM`,{size:12,anchor:"middle",weight:700,fill:"#c00000"});if(y-y0<17)y=y0+17}}
     const head=()=>{s+=`<rect x="${X1}" y="${y}" width="${W}" height="20" fill="#f4b183" stroke="${QC.ink}" stroke-width=".6"/>`;["#","WIDTH","HEIGHT","Q","REF","T . SQM"].forEach((h,i)=>s+=cell(i,h,y+14,{weight:700,size:10}));y+=20};head();
     let tq=0,ta=0;
     rows.forEach((r,i)=>{if(y+19>780){close();open();head()}const a=gArea(r);tq+=r.qty;ta+=a;
