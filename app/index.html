@@ -1598,7 +1598,7 @@ function takeoff(c,cfg,src){
     perUnit.push(det);
   }
   if(approxSet.size)warn.unshift(`قوالب بخصومات تقريبية تحتاج اعتمادك: ${[...approxSet].join("، ")}. أرسل Cutting List فعلي لها لضبط الخصومات.`);
-  for(const r of c.glass||[])glass.push({ref:r.ref,spec:[r.type,r.thick,r.color].filter(Boolean).join(" "),w:N(r.w),h:N(r.h),qty:N(r.qty)||1,src:"manual"});
+  for(const r of c.glass||[])glass.push({ref:r.ref,spec:glassSpec(r),w:N(r.w),h:N(r.h),qty:N(r.qty)||1,src:"manual"});
   const profiles=Object.entries(pieces).map(([name,list])=>{
     const {bars,over}=pack(list,cfg);const net=sum(list,p=>p.len);const nb=bars.length+over.length;
     const kgm=kgOf[name]||0;const kg=nb*N(cfg.barLen)/1000*kgm;
@@ -1967,7 +1967,7 @@ function pdfSections(c,src){
   const XK=exKeys();
   if(src==="ex"){const X=c[XK.e]||{rows:[]};return Object.keys(GROUPS).map(k=>({title:GROUPS[k],rows:X.rows.filter(r=>r.group===k).map(r=>({ref:r.ref,w:r.w,h:r.h,qty:r.qty,note:[r.pending?"بانتظار الاعتماد":"",r.unclear?`غير واضح${r.alt?" / بديل "+r.alt:""}`:"",r.note].filter(Boolean).join(" · "),flag:r.unclear||r.pending}))}))}
   const A=c.alu||[];const secs=Object.keys(GROUPS).map(k=>({title:"الألمنيوم - "+GROUPS[k],rows:A.filter(r=>(r.group||"regular")===k).map(r=>({ref:r.ref,w:r.w,h:r.h,qty:r.qty||1,note:[recipeById(r.recipe)?.name||r.type||"",r.note].filter(Boolean).join(" · ")}))}));
-  secs.push({title:"الزجاج",rows:(c.glass||[]).map(r=>({ref:r.ref,w:r.w,h:r.h,qty:r.qty||1,note:[r.type,r.thick,r.color].filter(Boolean).join(" ")}))});
+  secs.push({title:"الزجاج",rows:(c.glass||[]).map(r=>({ref:r.ref,w:r.w,h:r.h,qty:r.qty||1,note:glassSpec(r)}))});
   return secs;
 }
 async function makePdf(c,src,mode){
@@ -3851,7 +3851,7 @@ document.addEventListener("change",async e=>{
     let v=toLat(el.value);if(["w","h","qty"].includes(f))v=N(v)||(f==="qty"?1:0);if(f==="floor")v=flr(v);
     const list=(c[fld]||[]).map(r=>({...r}));const idx=list.findIndex(r=>r.id===id);if(idx<0)return;
     if(f==="floor"){const prev=flr(el.defaultValue);list[idx].floor=v;if(v!==prev){for(let k=idx+1;k<list.length;k++){const fl=flr(list[k].floor);if(fl===""||fl===prev)list[k].floor=v;else break}}}
-    else list[idx][f]=v;await write(c._id,{[fld]:list});return}
+    else{list[idx][f]=v;if(!isP&&["outer","inner","spacer","uInsert"].includes(f)){const v0=el.dataset.prev;for(let k=idx+1;k<list.length;k++){if(!list[k][f])list[k][f]=v;else break}list.forEach(r=>{const t=glassThk(r);if(t)r.thick=t+"mm"})}}await write(c._id,{[fld]:list});return}
   if(el.dataset.alu&&e.type==="change"){const c=cur();if(!c)return;const i0=el.dataset.alu.lastIndexOf("|");const id=el.dataset.alu.slice(0,i0),f=el.dataset.alu.slice(i0+1);
     let v=toLat(el.value);if(["w","h","qty"].includes(f))v=N(v)||(f==="qty"?1:0);if(f==="floor")v=flr(v);
     const list=(c.alu||[]).map(r=>({...r}));const idx=list.findIndex(r=>r.id===id);if(idx<0)return;
@@ -4251,7 +4251,7 @@ function missingInputs(c,list){return list.map(x=>x.k==="@co"?`<span class="smal
 const GMIN=0.35;const gArea=r=>Math.max(N(r.w)*N(r.h)/1e6,GMIN)*(N(r.qty)||1);
 const glassSrc=c=>c.glassSrc||((c.glass||[]).length?"saved":"calc");
 function glassGroups(c){const g={};const src=glassSrc(c);
-  const list=src==="saved"?(c.glass||[]).map(r=>({ref:r.ref,spec:[r.type,r.thick,r.color].filter(Boolean).join(" ")||"زجاج",w:N(r.w),h:N(r.h),qty:N(r.qty)||1}))
+  const list=src==="saved"?(c.glass||[]).map(r=>({ref:r.ref,spec:glassSpec(r)||"زجاج",w:N(r.w),h:N(r.h),qty:N(r.qty)||1}))
     :takeoff(c,S.cfg).glass.filter(x=>x.src!=="manual");
   list.filter(x=>x.w>0&&x.h>0).forEach(x=>{const k=x.spec||"زجاج";(g[k]=g[k]||[]).push(x)});return g}
 function glassOrderSVGs(c,logo){
@@ -4290,7 +4290,7 @@ function orderFields(c,kind){const a=c.colors?.alu||{};const f=[];
   const contact=(p)=>{f.push({k:p+"SupplierPhone",l:"جوال المورّد (واتساب)",v:c[p+"SupplierPhone"]||"",ph:"05xxxxxxxx",opt:1,ltr:1});f.push({k:p+"SupplierEmail",l:"إيميل المورّد",v:c[p+"SupplierEmail"]||"",ph:"name@example.com",opt:1,ltr:1})};
   if(kind==="acc"){f.push({k:"accSupplier",l:"مورّد الإكسسوارات",v:c.accSupplier||"",ph:"اسم المورّد",opt:1});contact("acc");f.push({k:"accOrderNote",l:"ملاحظة على الطلب",v:c.accOrderNote||"",ph:"اختياري",opt:1})}
   if(kind==="alu"){f.push({k:"aluSupplier",l:"مورّد الألمنيوم",v:c.aluSupplier||"",ph:"اسم المورّد"});contact("alu");f.push({k:"@alucode",l:"كود لون الألمنيوم",v:a.code||a.color||"",ph:"مثل 9005 أو ميلفينش"});f.push({k:"aluOrderNote",l:"ملاحظة على طلب الألمنيوم",v:c.aluOrderNote||"",ph:"اختياري",opt:1})}
-  if(kind==="glass"){f.push({k:"glassSupplier",l:"مورّد الزجاج",v:c.glassSupplier||"",ph:"اختياري",opt:1});contact("glass");f.push({k:"glassOrderNote",l:"ملاحظة أسفل الطلب",v:c.glassOrderNote||"",ph:"ترسل لمصنع برج القمة",opt:1});Object.keys(glassGroups(c)).forEach(sp=>f.push({k:"@gspec:"+sp,l:`وصف الزجاج بالإنجليزي · ${sp}`,v:(c.glassSpecEn||{})[sp]||"",ph:"6 MM CLEAR TEMPERED + 12 MM AIR SPACE + 6 MM CLEAR TEMPERED",ltr:1,full:1}))}
+  if(kind==="glass"){f.push({k:"glassSupplier",l:"مورّد الزجاج",v:c.glassSupplier||"",ph:"اختياري",opt:1});contact("glass");f.push({k:"glassOrderNote",l:"ملاحظة أسفل الطلب",v:c.glassOrderNote||"",ph:"ترسل لمصنع برج القمة",opt:1});Object.keys(glassGroups(c)).forEach(sp=>f.push({k:"@gspec:"+sp,l:`وصف الزجاج بالإنجليزي · ${sp}`,v:(c.glassSpecEn||{})[sp]||(/^[\x20-\x7E]+$/.test(sp)?sp.toUpperCase():""),ph:"6 MM CLEAR TEMPERED + 12 MM AIR SPACE + 6 MM CLEAR TEMPERED",ltr:1,full:1}))}
   return f}
 function fieldInputs(list){return list.map(x=>{const miss=!x.opt&&!String(x.v).trim();return `<label class="fld ${miss?"miss need":""} ${x.full?"full":""}"><span>${esc(x.l)}${miss?' <b class="neg">· ناقص</b>':""}</span><input ${x.k.startsWith("@")?`data-miss="${esc(x.k)}"`:`data-cf="${esc(x.k)}"`} value="${esc(x.v)}" placeholder="${esc(x.ph||"")}" ${x.ltr?'dir="ltr"':""} ${S.canWrite?"":"disabled"}></label>`}).join("")}
 function ordersCard(c){
@@ -4386,6 +4386,13 @@ function tabPre(c){
     ${S.canWrite&&P.length?`<div class="next-step"><b>الخطوة التالية</b><div class="toolbar" style="justify-content:flex-start">${c.quoteId&&S.quotes.some(x=>x._id===c.quoteId)?`<button data-act="p-openq">فتح عرض السعر المرتبط</button><button class="ghost" data-act="p-quote">تحديث بنود عرض السعر من المقاسات الأولية</button>`:`<button class="primary" data-act="p-quote">إنشاء عرض سعر من المقاسات الأولية</button>`}<button data-act="p-final">نسخها إلى المقاسات النهائية</button></div></div>`:""}
   </div>`;
 }
+/* double glazing: outer pane + spacer (with / without U insert) + inner pane */
+const GLASS_TYPES=["6mm clear tempered","6mm N-70 on clear tempered","6mm HD bronze plus tempered","6mm HD grey plus tempered","6mm bronze tinted PPG tempered","6mm grey tinted PPG tempered","6mm DS bronze tempered","6mm DS steel grey tempered"];
+const SPACERS=["6","8","10","12","14","16","18","20"];
+const glassThk=r=>{const m=t=>N((String(t||"").match(/(\d+(?:\.\d+)?)\s*mm/i)||[])[1]);const a=m(r.outer),b=m(r.inner),sp=N(r.spacer);return a&&b&&sp?a+sp+b:0};
+function glassSpec(r){if(!(r.outer||r.inner||r.spacer))return [r.type,r.thick,r.color].filter(Boolean).join(" ");
+  const t=glassThk(r);return [r.outer||"؟",r.spacer?`${r.spacer}mm spacer${r.uInsert==="نعم"?" + U insert":r.uInsert==="لا"?" (no U insert)":""}`:"",r.inner||"؟"].filter(Boolean).join(" + ")+(t?` = ${t}mm`:"")}
+function gSel(r,f,opts,w,ph){return `<select data-gl="${esc(r.id)}|${f}" ${/outer|inner/.test(f)?'dir="ltr"':""} ${S.canWrite?"":"disabled"} style="min-width:${w};width:${w}" aria-label="${f}"><option value="">${ph}</option>${opts.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}" ${String(r[f]||"")===v?"selected":""}>${esc(l)}</option>`}).join("")}${r[f]&&!opts.some(o=>(Array.isArray(o)?o[0]:o)===r[f])?`<option selected>${esc(r[f])}</option>`:""}</select>`}
 function tabGlassM(c){
   const G=c.glass||[];const gq=sum(G,r=>N(r.qty)||1),ga=sum(G,r=>area(r.w,r.h,r.qty));const fx=c.measExtract;
   const mv=fx&&fx.kind==="glass"?exMovable(c,fx):[];
@@ -4393,12 +4400,12 @@ function tabGlassM(c){
   <div class="card"><h3><span>مقاسات الزجاج <span class="small muted">مقاسات قص الزجاج بالمليمتر · منها يطلع طلب الزجاج</span></span></h3>
     ${S.canWrite&&mv.length?`<div class="note">يوجد <b class="num">${mv.length}</b> سطر زجاج أُضيف للمقاسات النهائية بالخطأ. <button class="danger" data-act="ex-move">نقلها إلى مقاسات الزجاج</button></div>`:""}
     ${selToolbar(S.gsel,"g")}
-    <div class="tablebox"><table class="qitems mitems"><thead><tr>${S.canWrite?`<th><input type="checkbox" data-gselall="1" aria-label="تحديد الكل" ${G.length&&G.every(r=>S.gsel.has(r.id))?"checked":""}></th>`:""}<th>المرجع</th><th>نوع الزجاج</th><th>السماكة</th><th>اللون</th><th>العرض مم</th><th>الارتفاع مم</th><th>العدد</th><th>المساحة م²</th><th></th></tr></thead><tbody>
+    <div class="tablebox"><table class="qitems mitems"><thead><tr>${S.canWrite?`<th><input type="checkbox" data-gselall="1" aria-label="تحديد الكل" ${G.length&&G.every(r=>S.gsel.has(r.id))?"checked":""}></th>`:""}<th>المرجع</th><th>الزجاج الخارجي</th><th>الاسبيسر</th><th>يو انسيرت</th><th>الزجاج الداخلي</th><th>السماكة</th><th>العرض مم</th><th>الارتفاع مم</th><th>العدد</th><th>المساحة م²</th><th></th></tr></thead><tbody>
     ${G.map((r,i)=>`<tr class="${S.gsel.has(r.id)?"selrow":""}">${S.canWrite?`<td><input type="checkbox" data-gsel="${esc(r.id)}" ${S.gsel.has(r.id)?"checked":""} aria-label="تحديد"></td>`:""}
-      <td>${pCell(r,i,"ref","70px","",false,"gl")}</td><td>${pCell(r,i,"type","150px","",false,"gl")}</td><td>${pCell(r,i,"thick","70px","",false,"gl")}</td><td>${pCell(r,i,"color","100px","",false,"gl")}</td>
+      <td>${pCell(r,i,"ref","70px","",false,"gl")}${r.type&&!r.outer?`<div class="small muted" title="النوع المكتوب سابقاً">${esc(r.type)}</div>`:""}</td><td>${gSel(r,"outer",GLASS_TYPES,"215px","اختر…")}</td><td>${gSel(r,"spacer",SPACERS.map(x=>[x,x+" مم"]),"84px","—")}</td><td>${gSel(r,"uInsert",[["نعم","مع يو انسيرت"],["لا","بدون"]],"118px","—")}</td><td>${gSel(r,"inner",GLASS_TYPES,"215px","اختر…")}</td><td>${glassThk(r)?`<b class="num">${glassThk(r)}</b> <span class="small muted">مم</span>`:pCell(r,i,"thick","70px","",false,"gl")}</td>
       <td>${pCell(r,i,"w","74px","",true,"gl")}</td><td>${pCell(r,i,"h","74px","",true,"gl")}</td><td>${pCell(r,i,"qty","52px","",true,"gl")}</td>
-      <td class="num">${area(r.w,r.h,r.qty).toFixed(2)}</td><td>${del("glass:"+r.id)}</td></tr>`).join("")||`<tr><td colspan="10" class="muted">ارفع كشف الزجاج، أو احسبها من المقاسات النهائية، أو اكتب العدد واضغط «إضافة بنود».</td></tr>`}
-    </tbody><tfoot><tr><td colspan="${S.canWrite?7:6}">الإجمالي</td><td class="num">${gq}</td><td class="num">${ga.toFixed(2)}</td><td></td></tr></tfoot></table></div>
+      <td class="num">${area(r.w,r.h,r.qty).toFixed(2)}</td><td>${del("glass:"+r.id)}</td></tr>`).join("")||`<tr><td colspan="12" class="muted">ارفع كشف الزجاج، أو احسبها من المقاسات النهائية، أو اكتب العدد واضغط «إضافة بنود».</td></tr>`}
+    </tbody><tfoot><tr><td colspan="${S.canWrite?9:8}">الإجمالي</td><td class="num">${gq}</td><td class="num">${ga.toFixed(2)}</td><td></td></tr></tfoot></table></div>
     ${S.canWrite&&(c.alu||[]).length?`<div class="toolbar" style="justify-content:flex-start"><button class="ghost" data-act="g-fromcalc">احسب مقاسات الزجاج من المقاسات النهائية للألمنيوم</button>${G.length?`<button data-act="tab" data-tab="gorder">الخطوة التالية: طلب الزجاج ←</button>`:""}</div>`:""}
   </div>`;
 }
@@ -4669,7 +4676,7 @@ function clientCsv(c){const k=calc(c);const L=[];const add=(...r)=>L.push(r.map(
   add();add("الدفعات");add("التاريخ","المبلغ","الطريقة","البيان");(c.payments||[]).forEach(p=>add(p.date,p.amount,p.method,p.note));
   add();add("المشتريات");add("التاريخ","المورد","رقم الفاتورة","البند","المبلغ");(c.purchases||[]).forEach(p=>add(p.date,p.supplier,p.invoiceNo,p.category,p.amount));
   add();add("المقاسات النهائية (مم)");add("رقم الفتحة","الدور","النوع","العرض","الارتفاع","العدد");(c.alu||[]).forEach(r=>add(r.ref,r.floor,r.type,r.w,r.h,r.qty));
-  add();add("مقاسات الزجاج (مم)");add("المرجع","النوع","العرض","الارتفاع","العدد");(c.glass||[]).forEach(r=>add(r.ref,[r.type,r.thick,r.color].filter(Boolean).join(" "),r.w,r.h,r.qty));
+  add();add("مقاسات الزجاج (مم)");add("المرجع","النوع","العرض","الارتفاع","العدد");(c.glass||[]).forEach(r=>add(r.ref,glassSpec(r),r.w,r.h,r.qty));
   return "﻿"+L.join("\r\n")}
 async function backupZip(list,withVideo){
   if(!S.downloads){toast("التنزيل غير متاح هنا");return}if(S.backupBusy)return;S.backupBusy=true;render();
