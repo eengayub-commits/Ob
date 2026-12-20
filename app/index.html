@@ -4215,7 +4215,7 @@ async function aluOrderXlsx(c){
     return{rows:R,merges};
   },`طلب-ألمنيوم-${c.fileNo||""}-${clientTitle(c)}.xlsx`);
 }
-function glassSpecLines(c,spec){const t=String((c.glassSpecEn||{})[spec]||"").trim();if(!t)return null;const p=t.split(/\s*\+\s*|\n/).map(s=>s.trim().toUpperCase()).filter(Boolean);while(p.length<3)p.push("");return p.slice(0,3)}
+function glassSpecLines(c,spec){const t=String((c.glassSpecEn||{})[spec]||"").trim()||(/^[\x20-\x7E]+$/.test(String(spec||""))?String(spec):"");if(!t)return null;const p=t.split(/\s*\+\s*|\n/).map(s=>s.trim().toUpperCase()).filter(Boolean);while(p.length<3)p.push("");return p.slice(0,3)}
 async function glassOrderXlsx(c){
   const G=glassGroups(c);const keys=Object.keys(G);if(!keys.length){toast("لا يوجد زجاج للطلب. أدخل مقاسات الزجاج أو الألمنيوم أولاً");return}
   const miss=orderMissing(c,"glass").filter(m=>m.k!=="@co");if(miss.length){toast("أكمل المعلومات الناقصة للطلب أولاً: "+miss.map(m=>m.l).join("، "),{kind:"warn"});return}
@@ -4391,7 +4391,7 @@ const GLASS_TYPES=["6mm clear tempered","6mm N-70 on clear tempered","6mm HD bro
 const SPACERS=["6","8","10","12","14","16","18","20"];
 const glassThk=r=>{const m=t=>N((String(t||"").match(/(\d+(?:\.\d+)?)\s*mm/i)||[])[1]);const a=m(r.outer),b=m(r.inner),sp=N(r.spacer);return a&&b&&sp?a+sp+b:0};
 function glassSpec(r){if(!(r.outer||r.inner||r.spacer))return [r.type,r.thick,r.color].filter(Boolean).join(" ");
-  const t=glassThk(r);return [r.outer||"؟",r.spacer?`${r.spacer}mm spacer${r.uInsert==="نعم"?" + U insert":r.uInsert==="لا"?" (no U insert)":""}`:"",r.inner||"؟"].filter(Boolean).join(" + ")+(t?` = ${t}mm`:"")}
+  const t=glassThk(r);return [r.outer||"؟",r.spacer?`${r.spacer} mm spacer${r.uInsert==="نعم"?" with U-insert":r.uInsert==="لا"?" without U-insert":""}`:"",r.inner||"؟"].filter(Boolean).join(" + ")+(t?` = ${t}mm`:"")}
 function gSel(r,f,opts,w,ph){return `<select data-gl="${esc(r.id)}|${f}" ${/outer|inner/.test(f)?'dir="ltr"':""} ${S.canWrite?"":"disabled"} style="min-width:${w};width:${w}" aria-label="${f}"><option value="">${ph}</option>${opts.map(o=>{const[v,l]=Array.isArray(o)?o:[o,o];return `<option value="${esc(v)}" ${String(r[f]||"")===v?"selected":""}>${esc(l)}</option>`}).join("")}${r[f]&&!opts.some(o=>(Array.isArray(o)?o[0]:o)===r[f])?`<option selected>${esc(r[f])}</option>`:""}</select>`}
 function tabGlassM(c){
   const G=c.glass||[];const gq=sum(G,r=>N(r.qty)||1),ga=sum(G,r=>area(r.w,r.h,r.qty));const fx=c.measExtract;
