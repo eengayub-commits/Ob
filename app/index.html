@@ -4234,7 +4234,7 @@ async function glassOrderXlsx(c){
       R.push(xrow(r,"36.75",L7.map(L=>xc(L+r,31,L==="A"?"DESCRIPTION":""))));merges.push(`A${r}:G${r}`);r++;
       {const TT=glassTotThk(c,k);const r0=r;lines.forEach((t,j)=>{R.push(xrow(r,"33.75",L7.map(L=>xc(L+r,28,L==="A"?t:TT&&L==="F"&&j===0?`TOTAL THICKNESS = ${TT} MM`:""))));merges.push(TT?`A${r}:E${r}`:`A${r}:G${r}`);r++});if(TT)merges.push(`F${r0}:G${r-1}`)}
       R.push(xrow(r,"32.25",[xc("A"+r,12,"#"),xc("B"+r,32,"WIDTH "),xc("C"+r,32,"HEIGHT "),xc("D"+r,12,"Q"),xc("E"+r,12,"REF"),xc("F"+r,13,"T . SQM"),xc("G"+r,13,"")]));merges.push(`F${r}:G${r}`);r++;
-      const f=r;G[k].forEach((x,n)=>{R.push(xrow(r,"33.75",[xc("A"+r,4,n+1,"n"),xc("B"+r,24,x.w,"n"),xc("C"+r,25,x.h,"n"),xc("D"+r,2,x.qty,"n"),xc("E"+r,4,x.ref),xc("F"+r,2,`MAX(B${r}*C${r}/1000000,${GMIN})*D${r}`,"f"),xc("G"+r,2,"")]));merges.push(`F${r}:G${r}`);r++});
+      const f=r;G[k].forEach((x,n)=>{R.push(xrow(r,"33.75",[xc("A"+r,4,n+1,"n"),xc("B"+r,24,x.w,"n"),xc("C"+r,25,x.h,"n"),xc("D"+r,2,x.qty,"n"),xc("E"+r,2,x.ref),xc("F"+r,2,`MAX(B${r}*C${r}/1000000,${GMIN})*D${r}`,"f"),xc("G"+r,2,"")]));merges.push(`F${r}:G${r}`);r++});
       const l=r-1;R.push(xrow(r,"30",[...["A","B","C"].map(L=>xc(L+r,26,L==="A"?"TOTAL ":"")),xc("D"+r,1,`SUM(D${f}:D${l})`,"f"),xc("E"+r,26,""),xc("F"+r,1,`SUM(F${f}:F${l})`,"f"),xc("G"+r,1,"")]));merges.push(`A${r}:C${r}`,`F${r}:G${r}`);totals.push(r);r+=2});
     if(totals.length>1){R.push(xrow(r,"30",[...["A","B","C"].map(L=>xc(L+r,27,L==="A"?"GRAND TOTAL":"")),xc("D"+r,21,totals.map(t=>"D"+t).join("+"),"f"),xc("E"+r,27,""),xc("F"+r,21,totals.map(t=>"F"+t).join("+"),"f"),xc("G"+r,21,"")],' thickBot="1"'));merges.push(`A${r}:C${r}`,`F${r}:G${r}`);r++}
     R.push(xrow(r,"",L7.map(L=>xc(L+r,22,L==="A"?(c.glassOrderNote||"ترسل لمصنع برج القمة "):"")))),R.push(xrow(r+1,"32.25",L7.map(L=>xc(L+(r+1),23,""))));merges.push(`A${r}:G${r+1}`);
@@ -4279,7 +4279,7 @@ function glassOrderSVGs(c,logo){
     let tq=0,ta=0;
     rows.forEach((r,i)=>{if(y+19>780){close();open();head()}const a=gArea(r);tq+=r.qty;ta+=a;
       s+=`<rect x="${X1}" y="${y}" width="${W}" height="19" fill="#fff" stroke="${QC.ink}" stroke-width=".4"/>`;cx.slice(1).forEach(xx=>s+=L(xx,y,xx,y+19,{stroke:QC.ink,sw:.4}));
-      s+=cell(0,i+1,y+13,{size:8.5})+cell(1,r.w,y+13.5,{weight:700,size:10.5})+cell(2,r.h,y+13.5,{weight:700,size:10.5})+cell(3,r.qty,y+13.5,{weight:700,size:10.5})+cell(4,r.ref,y+13,{size:8.5})+cell(5,+a.toFixed(3),y+13.5,{weight:700,size:10.5});y+=19});
+      s+=cell(0,i+1,y+13,{size:8.5})+cell(1,r.w,y+13.5,{weight:700,size:10.5})+cell(2,r.h,y+13.5,{weight:700,size:10.5})+cell(3,r.qty,y+13.5,{weight:700,size:10.5})+cell(4,r.ref,y+13.5,{weight:700,size:10.5})+cell(5,+a.toFixed(3),y+13.5,{weight:700,size:10.5});y+=19});
     s+=`<rect x="${X1}" y="${y}" width="${W}" height="20" fill="#fff" stroke="${QC.ink}" stroke-width=".8"/>`+T(cx[0]+(cw[0]+cw[1]+cw[2])/2,y+14,"TOTAL",{size:11,anchor:"middle",weight:700})+cell(3,tq,y+14,{weight:700,size:11})+cell(5,+ta.toFixed(3),y+14,{weight:700,size:11});y+=32;gq+=tq;ga+=ta});
   if(keys.length>1){need(24);s+=`<rect x="${X1}" y="${y}" width="${W}" height="22" fill="#bfbfbf" stroke="${QC.ink}" stroke-width=".8"/>`+T(cx[0]+(cw[0]+cw[1]+cw[2])/2,y+15,"GRAND TOTAL",{size:11.5,anchor:"middle",weight:700,fill:"#c00000"})+cell(3,gq,y+15,{weight:700,size:11.5,fill:"#c00000"})+cell(5,+ga.toFixed(3),y+15,{weight:700,size:11.5,fill:"#c00000"})}
   close();return pages;
