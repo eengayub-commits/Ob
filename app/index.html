@@ -2540,7 +2540,7 @@ const SPEC_DEFAULT=`# الألمنيوم | ALUMINIUM
 ضمان لمدة 10 سنوات ضد تقشير أو تغيّر لون الألمنيوم من مصنع الألمنيوم | 10-year warranty against peeling or discolouration of aluminium, by the aluminium manufacturer
 ضمان لمدة سنة ضد عيوب التصنيع والتركيب فقط، ولا يشمل سوء الاستخدام | 1-year warranty against manufacturing and installation defects only, excluding misuse`;
 /* aluminium system lines follow the item types in the quotation + extra lines + extruder company */
-const ACC_MAKERS=[["جيسي (ايطالي الصنع)","GIESSE (made in Italy)"],["لافال (ايطالي)","LAVAAL (Italian)"],["راجني (ايطالي)","RAGNI (Italian)"]];
+const ACC_MAKERS=[["جيسي (ايطالي الصنع)","GIESSE (made in Italy)"],["إيطالية الصنع","Made in Italy",["جميع الإكسسوارات إيطالية الصنع","All accessories are made in Italy"]],["لافال (ايطالي)","LAVAAL (Italian)"],["راجني (ايطالي)","RAGNI (Italian)"]];
 const GASKETS=[["EPDM","EPDM"]];const SCREENS=[["أمريكي","American"],["ألياف زجاجية (فايبر)","Fibreglass"],["ألمنيوم","Aluminium"]];
 const SIL_MAKERS=[["واكر (ألماني الصنع)","Wacker (made in Germany)"],["داو كورنينج (أمريكي)","Dow Corning (USA)"],["سيكا (سويسري)","Sika (Swiss)"]];
 const SIL_TYPES=[["GP","GP (عام)"],["WA","WA"],["N","N (نيوترال)"],["Structural","Structural (إنشائي)"]];
@@ -2588,7 +2588,7 @@ function qSpecFinal(q){const secs=parseSpecs(qSpecText(q));const mk=qMaker(q);co
     gx.forEach(l=>gl.lines.push({ar:l.ar||"",en:l.en||""}))}
   {const am=ACC_MAKERS.find(x=>x[0]===(q.accMaker||ACC_MAKERS[0][0]))||ACC_MAKERS[0];const gk=q.gasket||"EPDM";const sc=SCREENS.find(x=>x[0]===(q.screenType||"أمريكي"))||SCREENS[0];
     let ac=secs.find(x=>/الإكسسوارات|الاكسسوارات|ACCESSORIES/i.test(x.ar+x.en));if(!ac){ac={ar:"الإكسسوارات",en:"ACCESSORIES",lines:[]};secs.push(ac)}
-    ac.lines=[{ar:`جميع الإكسسوارات من شركة ${am[0]}`,en:`All accessories by ${am[1]}`},{ar:`جميع الربل ${gk}`,en:`All gaskets ${gk}`},{ar:`شبك الحشرات ${sc[0]}`,en:`${sc[1]} insect screen mesh`}]}
+    ac.lines=[am[2]?{ar:am[2][0],en:am[2][1]}:{ar:`جميع الإكسسوارات من شركة ${am[0]}`,en:`All accessories by ${am[1]}`},{ar:`جميع الربل ${gk}`,en:`All gaskets ${gk}`},{ar:`شبك الحشرات ${sc[0]}`,en:`${sc[1]} insect screen mesh`}]}
   {const sm=SIL_MAKERS.find(x=>x[0]===q.silMaker)||SIL_MAKERS[0];const st=q.silType||"GP";
     let sc=secs.find(x=>/السيليكون|SILICONE/i.test(x.ar+x.en));if(!sc){sc={ar:"السيليكون",en:"SILICONE",lines:[]};secs.splice(Math.min(3,secs.length),0,sc)}
     sc.lines=[{ar:`سيليكون من شركة ${sm[0]} نوع ${st}، مانع لتسرب الغبار والمياه`,en:`Silicone by ${sm[1]}, type ${st}, dust and water tight`}]}
@@ -2605,7 +2605,7 @@ function qSpecPanel(q,W_){const mk=qMaker(q);const groups=qSpecGroups(q);const c
         return `<li class="${own?"qsp-own":""}"><textarea rows="1" data-spo="${k}|ar" ${W_?"":"disabled"} aria-label="سطر المواصفات بالعربي">${esc(String(o.ar||"").trim()||d(SPEC_BY_GROUP[k][0]))}</textarea><textarea rows="1" dir="ltr" data-spo="${k}|en" ${W_?"":"disabled"} aria-label="English line">${esc(String(o.en||"").trim()||d(SPEC_BY_GROUP[k][1]))}</textarea>${own&&W_?`<button type="button" class="ghost small" data-act="q-spo-reset" data-k="${k}">↺ رجوع للافتراضي</button>`:""}</li>`}).join(""):`<li class="muted">أضف بنود للعرض وتطلع مواصفات قطاعاتها هنا تلقائياً.</li>`}</ul>${groups.includes("cw")||groups.includes("cwpush")||groups.includes("cwdoor")?`<label class="fld qsp-mk qsp-cw">قطاع الكارتن وول (ترانزوم SG-50) — المقاس<select data-q="cwDepth" ${W_?"":"disabled"}>${CW_DEPTHS.map(d=>`<option value="${d}" ${String(q.cwDepth||"9.5")===d?"selected":""}>${d} سم</option>`).join("")}</select></label>`:""}<p class="small muted" style="margin:0">سطر لكل نوع في البنود (<span class="num">${groups.length}</span>)، ويتحدّث تلقائياً لما تضيف أو تغيّر نوع بند.</p>`}
     ${extra("specAluExtra","أسطر إضافية لنظام الألمنيوم",["مثال: قطاع الأبواب الرئيسية حلق 12 سم سماكة 2.5 مم","Example: main doors 12 cm frame, 2.5 mm"])}
     <b>الإكسسوارات والربل والشبك</b>
-    <div class="qsp-h"><label class="fld qsp-mk">شركة الإكسسوارات<select data-q="accMaker" ${W_?"":"disabled"}>${ACC_MAKERS.map(([a,e])=>`<option value="${a}" ${(q.accMaker||ACC_MAKERS[0][0])===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label>
+    <div class="qsp-h"><label class="fld qsp-mk">شركة الإكسسوارات<select data-q="accMaker" ${W_?"":"disabled"}>${ACC_MAKERS.map(([a,e,f])=>`<option value="${a}" ${(q.accMaker||ACC_MAKERS[0][0])===a?"selected":""}>${f?f[0]:a} · ${e}</option>`).join("")}</select></label>
       <label class="fld qsp-mk">الربل<select data-q="gasket" ${W_?"":"disabled"}>${GASKETS.map(([a])=>`<option ${(q.gasket||"EPDM")===a?"selected":""}>${a}</option>`).join("")}</select></label>
       <label class="fld qsp-mk">شبك الحشرات<select data-q="screenType" ${W_?"":"disabled"}>${SCREENS.map(([a,e])=>`<option value="${a}" ${(q.screenType||"أمريكي")===a?"selected":""}>${a} · ${e}</option>`).join("")}</select></label></div>
     <b>السيليكون</b>
